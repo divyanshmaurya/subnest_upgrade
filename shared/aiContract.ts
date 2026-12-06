@@ -1,7 +1,8 @@
 // The contract between the browser and POST /api/ai.
 // The client sends only { task, input }; prompts live on the server, keyed by task.
 
-import type { InquiryExtraction, MemoExtraction, ReplyDraft } from './types.js';
+import type { AskAnswer, InquiryExtraction, MemoExtraction, ReplyDraft } from './types.js';
+import type { AskInput } from './askTools.js';
 import type { MemoInput } from './memo.js';
 
 export const MAX_INPUT_CHARS = 24_000;
@@ -33,13 +34,16 @@ export interface TaskMap {
   draftMemo: { input: MemoInput; output: { memo: string } };
   extractInquiry: { input: { id: string; text: string }; output: InquiryExtraction };
   draftReply: { input: ReplyInput; output: ReplyDraft };
+  ask: { input: AskInput; output: AskAnswer };
 }
 
 export type AITask = keyof TaskMap;
 export type TaskInput<K extends AITask> = TaskMap[K]['input'];
 export type TaskOutput<K extends AITask> = TaskMap[K]['output'];
 
-export const AI_TASKS: AITask[] = ['ping', 'extractMemo', 'draftMemo', 'extractInquiry', 'draftReply'];
+export const AI_TASKS: AITask[] = ['ping', 'extractMemo', 'draftMemo', 'extractInquiry', 'draftReply', 'ask'];
+
+export type { AskInput };
 
 export function isAITask(x: unknown): x is AITask {
   return typeof x === 'string' && (AI_TASKS as string[]).includes(x);

@@ -94,6 +94,8 @@ export const RUNNERS: Partial<Record<AITask, TaskRunner>> = {
     return normalizeInquiryExtraction(raw);
   },
 
+  ask: (input, ctx) => import('./ask.js').then((m) => m.runAsk(input, ctx)),
+
   draftReply: async (input, ctx) => {
     const data = requireObject(input);
     const languageCode = typeof data.languageCode === 'string' ? data.languageCode : 'en';

@@ -60,8 +60,8 @@ export function Button({
         styles[variant],
         className,
       )}
-      disabled={rest.disabled || loading}
       {...rest}
+      disabled={rest.disabled || loading}
     >
       {loading && <Spinner />}
       {children}

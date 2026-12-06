@@ -4,11 +4,13 @@
 // - extractInquiry: the pre-computed extraction of each sample inquiry; a basic offline
 //   parser (clearly labeled) for anything else
 // - draftReply: a template reply built from the matched suites and tour times
+// - ask: scripted answers for the suggested questions, run through the same tools
 // Anything without a fallback returns null and the UI says live AI is needed.
 
 import type { AITask, TaskInput, TaskOutput } from '../../shared/aiContract';
 import { templateMemo } from '../../shared/memo';
 import { heuristicExtract, templateReply } from '../../shared/leasingFallback';
+import { scriptedAnswer, unscriptedAnswer } from '../../shared/askScript';
 import { looksLikeSampleMemo } from '../data/sampleMemo';
 import { SAMPLE_EXTRACTION } from '../data/sampleExtraction';
 import { SAMPLE_INQUIRY_EXTRACTIONS } from '../data/inquiryExtractions';
@@ -35,6 +37,12 @@ const handlers: { [K in AITask]?: Handler<K> } = {
     return { data: heuristicExtract(input.text), note: 'offline rule-based parser, not AI. Check every value' };
   },
   draftReply: (input) => ({ data: templateReply(input), note: 'template reply from the matched suites' }),
+  ask: (input) => {
+    const scripted = scriptedAnswer(input);
+    return scripted
+      ? { data: scripted, note: 'scripted answer from the same tools and data' }
+      : { data: unscriptedAnswer(), note: 'a notice: free-form questions need Live AI' };
+  },
 };
 
 export function registerFallback<K extends AITask>(task: K, handler: Handler<K>) {

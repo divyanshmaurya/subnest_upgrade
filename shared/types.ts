@@ -157,6 +157,11 @@ export interface ToolCallTrace {
 
 export interface AskAnswer {
   answer: string;
+  /** False when the data did not contain the answer (or Demo mode has no script for it). */
+  answered: boolean;
+  /** Rows, inquiries, suites, quotes and formulas the tools returned for this answer. */
   sources: SourceRef[];
   toolCalls: ToolCallTrace[];
+  /** Numbers in the answer that do not appear in the tool results. */
+  grounding: { checked: number; ungrounded: string[] };
 }

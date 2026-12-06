@@ -5,6 +5,7 @@ import { DealDesk } from './tabs/DealDesk';
 import { DealProvider } from './state/DealState';
 import { LeasingProvider } from './state/LeasingState';
 import { Leasing } from './tabs/Leasing';
+import { Ask } from './tabs/Ask';
 import { checkLiveAI } from './lib/askAI';
 
 function tabFromHash(): TabKey {
@@ -67,7 +68,7 @@ export default function App() {
             {visited.has('leasing') && <Leasing />}
           </div>
           <div role="tabpanel" id="panel-ask" aria-labelledby="tab-ask" hidden={tab !== 'ask'}>
-            <p className="text-[14px] text-slate-500">Ask SubNest is coming next.</p>
+            {visited.has('ask') && <Ask />}
           </div>
         </main>
         <footer className="border-t border-slate-200 bg-white">
