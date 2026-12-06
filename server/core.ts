@@ -1,0 +1,132 @@
+// Framework-agnostic AI endpoint. Hosts call handleAIRequest() with a plain request object
+// and write the plain response it returns: api/ai.ts does this for Vercel, vite.config.ts
+// for local development. Another host only needs a ~15-line adapter.
+//
+// Protections: POST only, same-origin check, input capped at MAX_INPUT_CHARS, output capped
+// at MAX_OUTPUT_TOKENS, per-IP rate limit, and no logging of request or document text.
+
+import { isAITask, MAX_INPUT_CHARS } from '../shared/aiContract.js';
+import { clientIp, isSameOrigin, RateLimiter, type HeaderBag } from './guards.js';
+import { GeminiError } from './gemini.js';
+import { RUNNERS, TaskInputError, TaskOutputError } from './tasks.js';
+
+export const DEFAULT_MODEL = 'gemini-3.8-flash';
+/** Stay under the browser's 25 s timeout so the client gets a real error, not an abort. */
+export const SERVER_DEADLINE_MS = 22_000;
+
+export interface AIEnv {
+  GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
+  ALLOWED_ORIGINS?: string;
+  /** Optional: a different Gemini base URL (a proxy, or a local mock in tests). */
+  GEMINI_BASE_URL?: string;
+}
+
+export interface AIRequest {
+  method: string;
+  headers: HeaderBag;
+  /** Parsed JSON body, or the raw string. */
+  body: unknown;
+  ip?: string;
+}
+
+export interface AIResponse {
+  status: number;
+  headers: Record<string, string>;
+  body: { ok: boolean; data?: unknown; error?: string };
+}
+
+export interface AIDeps {
+  fetchImpl?: typeof fetch;
+  now?: () => number;
+  limiter?: RateLimiter;
+  deadlineMs?: number;
+  log?: (msg: string) => void;
+}
+
+const defaultLimiter = new RateLimiter(20, 60_000);
+
+function reply(status: number, body: AIResponse['body'], extra: Record<string, string> = {}): AIResponse {
+  return {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      ...extra,
+    },
+    body,
+  };
+}
+
+export async function handleAIRequest(req: AIRequest, env: AIEnv, deps: AIDeps = {}): Promise<AIResponse> {
+  const log = deps.log ?? ((m: string) => console.error(m));
+  if (req.method !== 'POST') return reply(405, { ok: false, error: 'Method not allowed' }, { Allow: 'POST' });
+
+  const allowed = (env.ALLOWED_ORIGINS ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!isSameOrigin(req.headers, allowed)) return reply(403, { ok: false, error: 'Forbidden' });
+
+  const now = (deps.now ?? Date.now)();
+  const rl = (deps.limiter ?? defaultLimiter).check(req.ip ?? clientIp(req.headers), now);
+  if (!rl.ok) return reply(429, { ok: false, error: 'Too many requests' }, { 'Retry-After': String(rl.retryAfterSec) });
+
+  let body = req.body;
+  if (typeof body === 'string') {
+    if (body.length > MAX_INPUT_CHARS + 4_000) return reply(413, { ok: false, error: 'Request too large' });
+    try {
+      body = JSON.parse(body);
+    } catch {
+      return reply(400, { ok: false, error: 'Invalid JSON' });
+    }
+  }
+  if (!body || typeof body !== 'object') return reply(400, { ok: false, error: 'Invalid request' });
+  const { task, input } = body as { task?: unknown; input?: unknown };
+  if (!isAITask(task)) return reply(400, { ok: false, error: 'Unknown task' });
+  if (JSON.stringify(input ?? {}).length > MAX_INPUT_CHARS) {
+    return reply(413, { ok: false, error: `Input over ${MAX_INPUT_CHARS} characters` });
+  }
+
+  const model = env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
+  if (task === 'ping') return reply(200, { ok: true, data: { live: !!env.GEMINI_API_KEY, model } });
+  if (!env.GEMINI_API_KEY) return reply(503, { ok: false, error: 'AI is not configured' });
+
+  const runner = RUNNERS[task];
+  if (!runner) return reply(400, { ok: false, error: 'Task not available' });
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), deps.deadlineMs ?? SERVER_DEADLINE_MS);
+  const started = now;
+  try {
+    const data = await runner(input, {
+      apiKey: env.GEMINI_API_KEY,
+      model,
+      signal: ctrl.signal,
+      fetchImpl: deps.fetchImpl,
+      baseUrl: env.GEMINI_BASE_URL?.trim() || undefined,
+    });
+    return reply(200, { ok: true, data });
+  } catch (err) {
+    // Log the task and an error code only: never the input, the document or the model output.
+    const ms = (deps.now ?? Date.now)() - started;
+    if (ctrl.signal.aborted) {
+      log(`[ai] task=${task} error=timeout ms=${ms}`);
+      return reply(504, { ok: false, error: 'AI timed out' });
+    }
+    if (err instanceof TaskInputError) return reply(400, { ok: false, error: err.message });
+    if (err instanceof GeminiError) {
+      log(`[ai] task=${task} error=upstream code=${err.code} status=${err.status} ms=${ms}`);
+      return reply(err.status === 429 ? 429 : 502, { ok: false, error: 'AI request failed' });
+    }
+    if (err instanceof TaskOutputError) {
+      log(`[ai] task=${task} error=bad_output reason="${err.message}" ms=${ms}`);
+      return reply(502, { ok: false, error: 'AI returned an unusable answer' });
+    }
+    log(`[ai] task=${task} error=internal name=${err instanceof Error ? err.name : 'unknown'} ms=${ms}`);
+    return reply(500, { ok: false, error: 'Internal error' });
+  } finally {
+    clearTimeout(timer);
+  }
+}
