@@ -3,6 +3,8 @@ import { Header, TABS, type TabKey } from './components/Header';
 import { HowItWorks } from './components/HowItWorks';
 import { DealDesk } from './tabs/DealDesk';
 import { DealProvider } from './state/DealState';
+import { LeasingProvider } from './state/LeasingState';
+import { Leasing } from './tabs/Leasing';
 import { checkLiveAI } from './lib/askAI';
 
 function tabFromHash(): TabKey {
@@ -21,16 +23,23 @@ function readHowOpen(): boolean {
 export default function App() {
   const [tab, setTab] = useState<TabKey>(tabFromHash);
   const [howOpen, setHowOpen] = useState(readHowOpen);
+  // Tabs mount on first visit (so nothing calls the AI for a tab nobody opened) and then stay mounted.
+  const [visited, setVisited] = useState<Set<TabKey>>(() => new Set([tabFromHash()]));
 
   useEffect(() => {
     void checkLiveAI();
-    const onHash = () => setTab(tabFromHash());
+    const onHash = () => {
+      const t = tabFromHash();
+      setTab(t);
+      setVisited((v) => new Set(v).add(t));
+    };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
   const selectTab = (t: TabKey) => {
     setTab(t);
+    setVisited((v) => new Set(v).add(t));
     history.replaceState(null, '', `#${t}`);
     window.scrollTo({ top: 0 });
   };
@@ -46,6 +55,7 @@ export default function App() {
 
   return (
     <DealProvider>
+      <LeasingProvider>
       <div className="flex min-h-dvh flex-col">
         <Header tab={tab} onTab={selectTab} howOpen={howOpen} onToggleHow={() => toggleHow(!howOpen)} />
         {howOpen && <HowItWorks onClose={() => toggleHow(false)} />}
@@ -54,7 +64,7 @@ export default function App() {
             <DealDesk />
           </div>
           <div role="tabpanel" id="panel-leasing" aria-labelledby="tab-leasing" hidden={tab !== 'leasing'}>
-            <p className="text-[14px] text-slate-500">Leasing is coming next.</p>
+            {visited.has('leasing') && <Leasing />}
           </div>
           <div role="tabpanel" id="panel-ask" aria-labelledby="tab-ask" hidden={tab !== 'ask'}>
             <p className="text-[14px] text-slate-500">Ask SubNest is coming next.</p>
@@ -67,6 +77,7 @@ export default function App() {
           </div>
         </footer>
       </div>
+      </LeasingProvider>
     </DealProvider>
   );
 }

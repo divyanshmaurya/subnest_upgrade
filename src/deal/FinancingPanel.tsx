@@ -37,7 +37,7 @@ export function FinancingPanel() {
 
   return (
     <Card title="Financing" subtitle="Change the loan terms; debt service, DSCR and cash-on-cash recompute.">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <PctInput label="Loan-to-value" value={fin.ltv} min={0} max={0.8} step={0.01} onChange={(v) => d.setFinancing({ ...fin, ltv: v })} />
         <PctInput label="Interest rate" value={fin.rate} min={0.03} max={0.1} step={0.0005} onChange={(v) => d.setFinancing({ ...fin, rate: v })} />
         <div className="sm:col-span-2">

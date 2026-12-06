@@ -112,7 +112,7 @@ export async function askAI<K extends AITask>({ task, input }: { task: K; input:
       return { data: await callApi(task, input, CLIENT_TIMEOUT_MS), mode: 'live' };
     } catch (err) {
       const fb = getFallback(task, input);
-      if (fb) return { data: fb, mode: 'fallback', note: 'Live AI unavailable — showing sample result' };
+      if (fb) return { data: fb.data, mode: 'fallback', note: `Live AI unavailable — showing ${fb.note ?? 'sample result'}` };
       const reason = err instanceof Error && err.name === 'AbortError' ? 'timed out' : 'failed';
       throw new AIUnavailableError(`Live AI ${reason}, and there is no sample result for this input.`);
     }
@@ -120,6 +120,6 @@ export async function askAI<K extends AITask>({ task, input }: { task: K; input:
   // Demo mode: a short pause so loading states are visible, then the scripted result.
   await sleep(450);
   const fb = getFallback(task, input);
-  if (fb) return { data: fb, mode: 'fallback', note: 'Demo mode — showing sample result' };
+  if (fb) return { data: fb.data, mode: 'fallback', note: `Demo mode — showing ${fb.note ?? 'sample result'}` };
   throw new AIUnavailableError('This input needs live AI. In Demo mode only the sample data has prepared results.');
 }

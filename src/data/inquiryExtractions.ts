@@ -1,0 +1,112 @@
+// Pre-computed extractions for the six sample inquiries (used in Demo mode or when live AI
+// is unavailable). Tests check every quote appears verbatim in its inquiry.
+import type { InquiryExtraction, Sourced } from '../../shared/types';
+
+function s<T>(value: T, quote: string, note?: string): Sourced<T> {
+  return note ? { value, quote, confidence: 'high', note } : { value, quote, confidence: 'high' };
+}
+function none<T>(): Sourced<T> {
+  return { value: null, quote: '', confidence: 'low' };
+}
+
+const EN = { code: 'en', name: 'English' };
+
+export const SAMPLE_INQUIRY_EXTRACTIONS: Record<string, InquiryExtraction> = {
+  'inq-broker': {
+    language: EN,
+    isSpam: false,
+    summary: 'Tenant-rep broker for a 60-person robotics software company: 10,000–12,000 RSF, up to $75/RSF, Q2 2027, 7–10 year term.',
+    contactName: s('Dana Whitcombe', 'Dana Whitcombe'),
+    company: s('Lattimer Robotics Inc.', 'I represent Lattimer Robotics Inc.'),
+    industry: s('Robotics software', 'a robotics software company'),
+    headcount: s(60, 'about 60 employees'),
+    sfMin: s(10_000, '10,000 to 12,000 RSF'),
+    sfMax: s(12_000, '10,000 to 12,000 RSF'),
+    budgetAmount: s(75, 'Budget up to $75.00 per RSF, full service'),
+    budgetUnit: 'psf_year',
+    moveInDate: s('2027-04-01', 'Target occupancy Q2 2027', 'Q2 2027 read as the start of the quarter.'),
+    termYears: s(7, '7 to 10 year term', 'Range of 7 to 10 years; the minimum is used.'),
+    brokerRepresented: true,
+  },
+  'inq-web-wealth': {
+    language: EN,
+    isSpam: false,
+    summary: 'Wealth management firm looking for about 5,000 SF at $65–70/SF for a March 2027 move-in.',
+    contactName: s('Tamsin Okafor-Reyes', 'Name: Tamsin Okafor-Reyes'),
+    company: s('Gildenmoor Wealth Partners', 'Company: Gildenmoor Wealth Partners'),
+    industry: s('Wealth management', "We're a wealth management firm"),
+    headcount: none(),
+    sfMin: s(5_000, 'Space needed: about 5,000 sq ft'),
+    sfMax: s(5_000, 'Space needed: about 5,000 sq ft'),
+    budgetAmount: s(70, 'Budget: $65–70 per sq ft', 'Range of $65–70; the top of the range is used.'),
+    budgetUnit: 'psf_year',
+    moveInDate: s('2027-03-01', 'Move-in: March 2027'),
+    termYears: none(),
+    brokerRepresented: false,
+  },
+  'inq-web-pt': {
+    language: EN,
+    isSpam: false,
+    summary: 'Physical therapy clinic: 2,500–3,000 SF on a low floor, up to $60/SF, February 2027, 10-year lease.',
+    contactName: s('Marcus Ellery-Vance', 'Name: Marcus Ellery-Vance'),
+    company: s('Fernhill Physical Therapy', 'Company: Fernhill Physical Therapy'),
+    industry: s('Healthcare (physical therapy)', 'Outpatient physical therapy clinic.'),
+    headcount: none(),
+    sfMin: s(2_500, 'Space needed: 2,500 - 3,000 sq ft'),
+    sfMax: s(3_000, 'Space needed: 2,500 - 3,000 sq ft'),
+    budgetAmount: s(60, 'Budget: $60/sf max'),
+    budgetUnit: 'psf_year',
+    moveInDate: s('2027-02-01', 'Move-in: February 2027'),
+    termYears: s(10, 'A 10-year lease is preferred.'),
+    brokerRepresented: false,
+  },
+  'inq-vague': {
+    language: EN,
+    isSpam: false,
+    summary: 'General question about available office space and prices. No size, budget or timing.',
+    contactName: none(),
+    company: none(),
+    industry: none(),
+    headcount: none(),
+    sfMin: none(),
+    sfMax: none(),
+    budgetAmount: none(),
+    budgetUnit: null,
+    moveInDate: none(),
+    termYears: none(),
+    brokerRepresented: false,
+  },
+  'inq-spam': {
+    language: EN,
+    isSpam: true,
+    spamReason: 'Unsolicited SEO marketing, not a space requirement.',
+    summary: 'Marketing spam offering SEO services.',
+    contactName: none(),
+    company: none(),
+    industry: none(),
+    headcount: none(),
+    sfMin: none(),
+    sfMax: none(),
+    budgetAmount: none(),
+    budgetUnit: null,
+    moveInDate: none(),
+    termYears: none(),
+    brokerRepresented: false,
+  },
+  'inq-es': {
+    language: { code: 'es', name: 'Spanish' },
+    isSpam: false,
+    summary: 'Logistics company based in Monterrey opening its first New York office: about 8,000 SF for 40 people, up to $70/SF, July 2027, 5-year lease.',
+    contactName: s('Lucía Barrenechea', 'Soy Lucía Barrenechea'),
+    company: s('Andavia Logística S.A. de C.V.', 'Andavia Logística S.A. de C.V.'),
+    industry: s('Logistics and foreign trade', 'una empresa de logística y comercio exterior'),
+    headcount: s(40, 'un espacio para unas 40 personas'),
+    sfMin: s(8_000, 'aproximadamente 8.000 pies cuadrados'),
+    sfMax: s(8_000, 'aproximadamente 8.000 pies cuadrados'),
+    budgetAmount: s(70, 'un presupuesto de hasta 70 dólares por pie cuadrado al año'),
+    budgetUnit: 'psf_year',
+    moveInDate: s('2027-07-01', 'mudarnos en julio de 2027'),
+    termYears: s(5, 'un contrato de cinco años'),
+    brokerRepresented: false,
+  },
+};

@@ -16,8 +16,10 @@ export interface ReplyInput {
   contactName: string | null;
   company: string | null;
   routing: 'hot' | 'warm' | 'cold';
-  /** Suites the code matched, pre-formatted. */
+  /** Suites the code matched, pre-formatted in English. */
   suites: string[];
+  /** The same suites formatted in the inquiry's language (English if not supported). */
+  suitesLocal: string[];
   /** Tour times the code picked, formatted in English and in the inquiry's language. */
   tourSlotsEnglish: string[];
   tourSlotsLocal: string[];

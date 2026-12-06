@@ -25,7 +25,7 @@ export function HowItWorks({ onClose }: { onClose: () => void }) {
             Hide
           </button>
         </div>
-        <ol className="grid gap-3 md:grid-cols-3">
+        <ol className="grid grid-cols-1 gap-3 md:grid-cols-3">
           {STEPS.map((s, i) => (
             <li key={s.title} className="flex gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[12px] font-semibold text-white">

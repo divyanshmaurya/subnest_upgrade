@@ -143,12 +143,12 @@ export function Header({
               aria-controls={`panel-${t.key}`}
               onClick={() => onTab(t.key)}
               className={cx(
-                'relative px-3 py-3 text-[14px] font-medium whitespace-nowrap transition-colors',
+                'relative px-2.5 py-3 text-[14px] font-medium whitespace-nowrap transition-colors sm:px-3',
                 tab === t.key ? 'text-slate-900' : 'text-slate-500 hover:text-slate-800',
               )}
             >
               {t.label}
-              {tab === t.key && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-slate-900" aria-hidden="true" />}
+              {tab === t.key && <span className="absolute inset-x-2.5 bottom-0 sm:inset-x-3 h-0.5 rounded-full bg-slate-900" aria-hidden="true" />}
             </button>
           ))}
         </div>
@@ -157,9 +157,15 @@ export function Header({
           onClick={onToggleHow}
           aria-expanded={howOpen}
           aria-controls="how-it-works"
-          className="shrink-0 rounded-md px-2 py-1.5 text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+          aria-label="How it works"
+          className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
         >
-          How it works
+          <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M8 7.25v3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            <circle cx="8" cy="5" r="0.9" fill="currentColor" />
+          </svg>
+          <span className="hidden sm:inline">How it works</span>
         </button>
       </nav>
     </header>

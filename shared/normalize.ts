@@ -1,7 +1,7 @@
 // Turn raw model JSON into well-typed values. The model is asked for a strict schema, but
 // nothing it returns is trusted: numbers, dates and enums are coerced or dropped here.
 
-import { FIELD_DEFS, type Confidence, type FieldValue, type MemoExtraction, type RentRollRow, type Sourced } from './types.js';
+import { FIELD_DEFS, type Confidence, type FieldValue, type InquiryExtraction, type MemoExtraction, type RentRollRow, type Sourced } from './types.js';
 import { isIsoDate } from './dates.js';
 
 type Obj = Record<string, unknown>;
@@ -109,4 +109,45 @@ export function normalizeMemoExtraction(raw: unknown): MemoExtraction {
     return row;
   });
   return { fields, rentRoll };
+}
+
+// ------------------------------------------------------------ inquiries
+
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: 'English',
+  es: 'Spanish',
+  zh: 'Mandarin Chinese',
+  fr: 'French',
+  pt: 'Portuguese',
+  de: 'German',
+  it: 'Italian',
+  ja: 'Japanese',
+  ko: 'Korean',
+};
+
+export function normalizeInquiryExtraction(raw: unknown): InquiryExtraction {
+  const r = isObj(raw) ? raw : {};
+  const lang = isObj(r.language) ? r.language : {};
+  const code = (str(lang.code) || 'en').toLowerCase().slice(0, 5);
+  const unit = str(r.budgetUnit);
+  const isSpam = r.isSpam === true;
+  const ex: InquiryExtraction = {
+    language: { code, name: str(lang.name) || LANGUAGE_NAMES[code.slice(0, 2)] || code },
+    isSpam,
+    summary: str(r.summary),
+    contactName: toSourced<string>(r.contactName, textValue),
+    company: toSourced<string>(r.company, textValue),
+    industry: toSourced<string>(r.industry, textValue),
+    headcount: toSourced<number>(r.headcount, toNumber),
+    sfMin: toSourced<number>(r.sfMin, toNumber),
+    sfMax: toSourced<number>(r.sfMax, toNumber),
+    budgetAmount: toSourced<number>(r.budgetAmount, toNumber),
+    budgetUnit: unit === 'psf_year' || unit === 'per_year' || unit === 'per_month' ? unit : null,
+    moveInDate: toSourced<string>(r.moveInDate, toIsoDate),
+    termYears: toSourced<number>(r.termYears, toNumber),
+    brokerRepresented: r.brokerRepresented === true,
+  };
+  if (isSpam) ex.spamReason = str(r.spamReason) || 'Not a space requirement';
+  if (ex.budgetAmount.value != null && !ex.budgetUnit) ex.budgetUnit = 'psf_year';
+  return ex;
 }

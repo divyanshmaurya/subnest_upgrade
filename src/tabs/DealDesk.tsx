@@ -22,11 +22,11 @@ export function DealDesk() {
             <span className="text-[12px] text-slate-500">Rent roll as of {fmtDate(d.metrics.asOf)}</span>
           </div>
           <KpiStrip />
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <CrossChecks />
             <ExpirationChart />
           </div>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <FieldsTable />
             <FinancingPanel />
           </div>

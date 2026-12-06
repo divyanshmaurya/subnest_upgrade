@@ -3,9 +3,18 @@
 
 import type { AITask } from '../shared/aiContract.js';
 import { MAX_OUTPUT_TOKENS } from '../shared/aiContract.js';
-import { normalizeMemoExtraction } from '../shared/normalize.js';
+import { normalizeInquiryExtraction, normalizeMemoExtraction } from '../shared/normalize.js';
 import { generate, parseJsonText, type FunctionDeclaration, type GeminiContent } from './gemini.js';
-import { DRAFT_MEMO_SCHEMA, DRAFT_MEMO_SYSTEM, EXTRACT_MEMO_SCHEMA, EXTRACT_MEMO_SYSTEM } from './prompts.js';
+import {
+  DRAFT_MEMO_SCHEMA,
+  DRAFT_MEMO_SYSTEM,
+  DRAFT_REPLY_SCHEMA,
+  DRAFT_REPLY_SYSTEM,
+  EXTRACT_INQUIRY_SCHEMA,
+  EXTRACT_INQUIRY_SYSTEM,
+  EXTRACT_MEMO_SCHEMA,
+  EXTRACT_MEMO_SYSTEM,
+} from './prompts.js';
 
 export interface TaskContext {
   apiKey: string;
@@ -77,6 +86,22 @@ export const RUNNERS: Partial<Record<AITask, TaskRunner>> = {
     const memo = isObj(raw) && typeof raw.memo === 'string' ? raw.memo.trim() : '';
     if (!memo) throw new TaskOutputError('Empty memo');
     return { memo };
+  },
+
+  extractInquiry: async (input, ctx) => {
+    const text = requireString(input, 'text');
+    const raw = await jsonTask(ctx, EXTRACT_INQUIRY_SYSTEM, `Inquiry:\n<<<\n${text}\n>>>`, EXTRACT_INQUIRY_SCHEMA);
+    return normalizeInquiryExtraction(raw);
+  },
+
+  draftReply: async (input, ctx) => {
+    const data = requireObject(input);
+    const languageCode = typeof data.languageCode === 'string' ? data.languageCode : 'en';
+    const raw = await jsonTask(ctx, DRAFT_REPLY_SYSTEM, `Input JSON:\n${JSON.stringify(data, null, 1)}`, DRAFT_REPLY_SCHEMA);
+    if (!isObj(raw) || typeof raw.reply !== 'string' || !raw.reply.trim()) throw new TaskOutputError('Empty reply');
+    const reply = raw.reply.trim();
+    const replyEnglish = typeof raw.replyEnglish === 'string' && raw.replyEnglish.trim() ? raw.replyEnglish.trim() : reply;
+    return { subject: typeof raw.subject === 'string' ? raw.subject.trim() : '', reply, replyEnglish, languageCode };
   },
 };
 
