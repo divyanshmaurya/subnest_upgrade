@@ -19,5 +19,6 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["src", "shared", "tests"]
+  "include": ["src", "shared", "tests"],
+  "exclude": ["tests/**/*.node.test.ts"]
 }

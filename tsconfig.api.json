@@ -14,5 +14,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["api", "server", "shared"]
+  "include": ["api", "server", "shared", "scripts", "tests/**/*.node.test.ts"]
 }
