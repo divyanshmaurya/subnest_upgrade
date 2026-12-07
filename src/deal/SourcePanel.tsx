@@ -31,7 +31,7 @@ export function SourcePanel() {
         </Button>
       </div>
 
-      {(showText || (!hasText && !d.extraction)) && (
+      {(showText || !d.extraction) && (
         <div className="mt-3">
           <label htmlFor="memo-text" className="mb-1 block text-[13px] font-medium text-slate-700">
             Document text {d.sourceLabel && <span className="font-normal text-slate-500">· {d.sourceLabel}</span>}

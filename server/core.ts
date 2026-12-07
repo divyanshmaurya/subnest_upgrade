@@ -120,6 +120,11 @@ export async function handleAIRequest(req: AIRequest, env: AIEnv, deps: AIDeps =
       log(`[ai] task=${task} error=upstream code=${err.code} status=${err.status} ms=${ms}`);
       return reply(err.status === 429 ? 429 : 502, { ok: false, error: 'AI request failed' });
     }
+    // fetch() rejects with a TypeError when the AI host can't be reached (DNS, refused, reset).
+    if (err instanceof TypeError && /fetch failed|network|ECONNREFUSED|ENOTFOUND/i.test(`${err.message} ${String((err as { cause?: unknown }).cause ?? '')}`)) {
+      log(`[ai] task=${task} error=unreachable ms=${ms}`);
+      return reply(502, { ok: false, error: 'AI service unreachable' });
+    }
     if (err instanceof TaskOutputError) {
       log(`[ai] task=${task} error=bad_output reason="${err.message}" ms=${ms}`);
       return reply(502, { ok: false, error: 'AI returned an unusable answer' });

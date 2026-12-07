@@ -7,7 +7,12 @@ import { RateLimiter } from '../server/guards.js';
 import { SAMPLE_MEMO_TEXT } from '../src/data/sampleMemo.js';
 import { quoteAppearsIn } from '../shared/grounding.js';
 import { crossChecks } from '../shared/deal.js';
-import type { MemoExtraction } from '../shared/types.js';
+import type { AskAnswer, InquiryExtraction, MemoExtraction, ReplyDraft } from '../shared/types.js';
+import { SAMPLE_EXTRACTION } from '../src/data/sampleExtraction.js';
+import { BUILDINGS, SUITES } from '../src/data/portfolio.js';
+import { SAMPLE_INQUIRIES } from '../src/data/inquiries.js';
+import { SAMPLE_INQUIRY_EXTRACTIONS } from '../src/data/inquiryExtractions.js';
+import type { AskData } from '../shared/askTools.js';
 
 const env = { ...loadEnv('development', process.cwd(), ''), ...process.env };
 const key = env.GEMINI_API_KEY;
@@ -26,5 +31,50 @@ describe.skipIf(!key)('live Gemini', () => {
     expect(missing).toEqual([]);
     const occ = crossChecks(ex).find((c) => c.key === 'occupancy');
     expect(occ?.status).toBe('mismatch');
+  });
+
+  it('reads the Spanish inquiry and replies in Spanish with an English translation', { timeout: 90_000 }, async () => {
+    const q = SAMPLE_INQUIRIES.find((x) => x.id === 'inq-es')!;
+    const ex = await handleAIRequest({ method: 'POST', headers, body: { task: 'extractInquiry', input: { id: q.id, text: q.body } } }, live, deps);
+    expect(ex.status, JSON.stringify(ex.body)).toBe(200);
+    const e = ex.body.data as InquiryExtraction;
+    expect(e.language.code).toBe('es');
+    expect(e.sfMin.value).toBe(8000);
+    const reply = await handleAIRequest(
+      {
+        method: 'POST',
+        headers,
+        body: {
+          task: 'draftReply',
+          input: {
+            inquiryId: q.id, inquiryText: q.body, languageCode: 'es', languageName: 'Spanish', contactName: 'Lucía Barrenechea', company: 'Andavia Logística',
+            routing: 'hot', suites: ['Suite 300, Tillford Lofts: 9,600 SF at $68.00/SF, available Apr 1, 2027'], suitesLocal: ['Suite 300, Tillford Lofts: 9.600 pies cuadrados a US$68,00, disponible el 1 de abril de 2027'],
+            tourSlotsEnglish: ['Monday, December 7 at 10:00 AM'], tourSlotsLocal: ['lunes, 7 de diciembre, 10:00'], missingInfo: [], senderName: 'The Leasing Team',
+          },
+        },
+      },
+      live,
+      deps,
+    );
+    expect(reply.status, JSON.stringify(reply.body)).toBe(200);
+    const d = reply.body.data as ReplyDraft;
+    expect(d.reply).toMatch(/Tillford/);
+    expect(d.replyEnglish).not.toEqual(d.reply);
+  });
+
+  it('answers an Ask question through the tools', { timeout: 90_000 }, async () => {
+    const data: AskData = {
+      today: '2026-12-07',
+      deal: { extraction: SAMPLE_EXTRACTION, financing: { ltv: 0.6, rate: 0.0625, amortYears: 30 } },
+      buildings: BUILDINGS,
+      suites: SUITES,
+      inquiries: SAMPLE_INQUIRIES.map((x) => ({ inquiry: x, extraction: SAMPLE_INQUIRY_EXTRACTIONS[x.id] ?? null, sent: false })),
+    };
+    const r = await handleAIRequest({ method: 'POST', headers, body: { task: 'ask', input: { question: 'What is the cap rate if we pay $110M?', history: [], data } } }, live, deps);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const a = r.body.data as AskAnswer;
+    expect(a.toolCalls.map((t) => t.name)).toContain('capRateAtPrice');
+    expect(a.answer).toContain('6.90%');
+    expect(a.grounding.ungrounded).toEqual([]);
   });
 });

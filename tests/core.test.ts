@@ -147,3 +147,14 @@ describe('extractMemo via Gemini', () => {
     expect(r.status).toBe(504);
   });
 });
+
+describe('network failures', () => {
+  it('reports an unreachable AI host as 502, not an internal error', async () => {
+    const log = vi.fn();
+    const fetchImpl = vi.fn().mockRejectedValue(new TypeError('fetch failed'));
+    const r = await handleAIRequest(post({ task: 'extractInquiry', input: { id: 'x', text: 'We need 5,000 SF' } }), ENV, { limiter: new RateLimiter(100, 60_000), log, fetchImpl });
+    expect(r.status).toBe(502);
+    expect(log.mock.calls[0][0]).toContain('error=unreachable');
+    expect(log.mock.calls[0][0]).not.toContain('5,000');
+  });
+});

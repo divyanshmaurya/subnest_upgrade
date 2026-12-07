@@ -79,3 +79,8 @@ export function fmtMonthYear(iso: string | null | undefined): string {
   if (!m) return iso;
   return `${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
 }
+
+/** "1 lease", "5 leases" (regular plurals only). */
+export function plural(n: number, word: string): string {
+  return `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
+}

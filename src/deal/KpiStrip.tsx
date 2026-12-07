@@ -1,6 +1,6 @@
 import { useDeal } from '../state/DealState';
 import { metricLines } from '../../shared/deal';
-import { fmtMoney, fmtPctPoints } from '../../shared/format';
+import { fmtMoney, fmtPctPoints, plural } from '../../shared/format';
 import { numField } from '../../shared/deal';
 import { Num } from '../components/Provenance';
 import { fieldProv, metricProv } from './provenance';
@@ -52,7 +52,7 @@ export function KpiStrip() {
     {
       label: 'Rent expiring in 24 months',
       node: <Num prov={metricProv(get('rollover24'))}>{get('rollover24')?.display}</Num>,
-      sub: `${d.metrics.rollover.rows.length} leases`,
+      sub: plural(d.metrics.rollover.rows.length, 'lease'),
     },
     {
       label: 'Top-tenant concentration',

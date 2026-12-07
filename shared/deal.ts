@@ -12,6 +12,7 @@ import {
   fmtRatio,
   fmtSf,
   fmtYears,
+  plural,
 } from './format.js';
 import { quoteAppearsIn } from './grounding.js';
 
@@ -546,7 +547,7 @@ export function metricLines(m: DealMetrics, fin: FinancingInputs): MetricLine[] 
       value: m.waltSf,
       display: fmtYears(m.waltSf),
       formula: `Σ(remaining years × SF) ÷ Σ SF, leased rows, as of ${fmtDate(m.asOf)}`,
-      calc: `${t.leasedCount} leases, ${fmtSf(t.leasedSf)} = ${fmtYears(m.waltSf)}`,
+      calc: `${plural(t.leasedCount, 'lease')}, ${fmtSf(t.leasedSf)} = ${fmtYears(m.waltSf)}`,
     },
     {
       key: 'waltRent',
@@ -554,7 +555,7 @@ export function metricLines(m: DealMetrics, fin: FinancingInputs): MetricLine[] 
       value: m.waltRent,
       display: fmtYears(m.waltRent),
       formula: `Σ(remaining years × annual rent) ÷ Σ annual rent, as of ${fmtDate(m.asOf)}`,
-      calc: `${t.leasedCount} leases, ${fmtMoney(t.annualRent)} = ${fmtYears(m.waltRent)}`,
+      calc: `${plural(t.leasedCount, 'lease')}, ${fmtMoney(t.annualRent)} = ${fmtYears(m.waltRent)}`,
     },
     {
       key: 'rollover24',
@@ -562,7 +563,7 @@ export function metricLines(m: DealMetrics, fin: FinancingInputs): MetricLine[] 
       value: m.rollover.rentShare,
       display: fmtPct(m.rollover.rentShare, 1),
       formula: `Annual rent of leases ending by ${fmtDate(m.rollover.horizon)} ÷ total in-place rent`,
-      calc: `${fmtMoney(m.rollover.rent)} ÷ ${fmtMoney(t.annualRent)} = ${fmtPct(m.rollover.rentShare, 1)} (${m.rollover.rows.length} leases)`,
+      calc: `${fmtMoney(m.rollover.rent)} ÷ ${fmtMoney(t.annualRent)} = ${fmtPct(m.rollover.rentShare, 1)} (${plural(m.rollover.rows.length, 'lease')})`,
     },
     {
       key: 'topTenant',
@@ -580,7 +581,7 @@ export function metricLines(m: DealMetrics, fin: FinancingInputs): MetricLine[] 
       value: t.annualRent,
       display: fmtMoney(t.annualRent),
       formula: 'Σ SF × rent/SF, leased rows',
-      calc: `${t.leasedCount} leases = ${fmtMoney(t.annualRent)}`,
+      calc: `${plural(t.leasedCount, 'lease')} = ${fmtMoney(t.annualRent)}`,
     },
     {
       key: 'avgRentPsf',

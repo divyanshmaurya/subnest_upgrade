@@ -1,6 +1,6 @@
 import { useDeal } from '../state/DealState';
 import { annualRent, remainingTermYears } from '../../shared/deal';
-import { fmtMoney, fmtSf, fmtYears } from '../../shared/format';
+import { fmtMoney, fmtSf, fmtYears, plural } from '../../shared/format';
 import { Badge, Card, NeedsReview } from '../components/ui';
 import { Num } from '../components/Provenance';
 import { EditableValue } from '../components/EditableValue';
@@ -16,7 +16,7 @@ export function RentRollTable() {
   return (
     <Card
       title="Rent roll"
-      subtitle={`${t.leasedCount} leases · ${t.vacantCount} vacant suites · remaining term as of the rent roll date. Edit any cell.`}
+      subtitle={`${plural(t.leasedCount, 'lease')} · ${plural(t.vacantCount, 'vacant suite')} · remaining term as of the rent roll date. Edit any cell.`}
     >
       <div className="-mx-4 overflow-x-auto sm:-mx-5">
         <table className="w-full min-w-[980px] text-[13px]">
@@ -157,7 +157,7 @@ export function RentRollTable() {
               </td>
               <td />
               <td className="px-2 py-2 text-right tabular-nums">
-                <Num prov={{ kind: 'formula', label: 'Total annual rent', formula: 'Sum of SF × rent/SF, leased rows', calc: `${t.leasedCount} leases = ${fmtMoney(t.annualRent)}` }}>
+                <Num prov={{ kind: 'formula', label: 'Total annual rent', formula: 'Sum of SF × rent/SF, leased rows', calc: `${plural(t.leasedCount, 'lease')} = ${fmtMoney(t.annualRent)}` }}>
                   {fmtMoney(t.annualRent)}
                 </Num>
               </td>
