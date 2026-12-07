@@ -142,7 +142,7 @@ export default function Landing() {
                 </Cta>
               )}
             </div>
-            <p className="mt-4 text-[12.5px] text-ink-300">The demo runs on a fictional building and sample data. No sign-up.</p>
+            <p className="mt-4 text-[12.5px] text-ink-300">Synthetic data only. Demo sign-in details are on the sign-in page.</p>
           </div>
 
           {/* Product frame */}
@@ -263,7 +263,7 @@ export default function Landing() {
           <Skyline className="pointer-events-none absolute right-0 bottom-0 hidden w-[460px] text-ink-800 md:block" />
           <div className="relative max-w-[560px]">
             <h2 className="font-serif text-[34px] leading-[1.1] font-medium tracking-[-0.02em] sm:text-[42px]">Underwrite a sample deal in a couple of minutes.</h2>
-            <p className="mt-4 text-[16px] leading-relaxed text-ink-200">Open the workspace, pick The Calloway Building from the pipeline and press Underwrite. Nothing to install.</p>
+            <p className="mt-4 text-[16px] leading-relaxed text-ink-200">Sign in with a demo account, pick a deal from the pipeline and press Underwrite. Nothing to install.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Cta href="/app#pipeline">
                 Open the live demo <Arrow />

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useWorkspace } from '../state/Workspace';
-import { dealFromDesk } from '../../shared/pipeline';
+import { dealFromDesk, slug } from '../../shared/pipeline';
+import { SAMPLE_DEAL_ID } from '../data/pipeline';
+import { syntheticDeal } from '../data/syntheticDeals';
 import { strField } from '../../shared/deal';
 import { useDeal } from '../state/DealState';
 import { SourcePanel } from '../deal/SourcePanel';
@@ -22,14 +24,20 @@ export function DealDesk() {
   const d = useDeal();
   const ws = useWorkspace();
   const loaded = !!(d.extraction && d.metrics);
-  const seen = useRef(ws.openRequest);
-  // "Underwrite" on the Pipeline's sample deal loads the sample memo here.
+  const seen = useRef(ws.openRequest?.n ?? 0);
+  // "Underwrite" or "Open" on a Pipeline card loads that deal's memo here.
   useEffect(() => {
-    if (ws.openRequest === seen.current) return;
-    seen.current = ws.openRequest;
+    const req = ws.openRequest;
+    if (!req || req.n === seen.current) return;
+    seen.current = req.n;
     if (d.extractStatus === 'working') return;
-    const name = d.extraction ? strField(d.extraction.fields.propertyName) : null;
-    if (!d.extraction || !/calloway/i.test(name ?? '')) void d.loadSample();
+    const current = d.extraction ? `deal-${slug(strField(d.extraction.fields.propertyName) ?? '')}` : null;
+    if (current === req.dealId) return;
+    if (req.dealId === SAMPLE_DEAL_ID) void d.loadSample();
+    else {
+      const syn = syntheticDeal(req.dealId);
+      if (syn) void d.runExtraction(syn.text, syn.title);
+    }
   }, [ws.openRequest, d]);
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -151,7 +159,7 @@ function SaveToPipeline() {
     const deal = dealFromDesk(d.extraction, d.metrics, d.returns, {
       owner: ws.user.name,
       now: new Date().toISOString(),
-      sampleMemo: /sample/i.test(d.sourceLabel),
+      sampleMemo: /sample|synthetic/i.test(d.sourceLabel),
     });
     const existed = ws.deals.some((x) => x.id === deal.id);
     ws.saveDeal(deal);

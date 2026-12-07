@@ -14,7 +14,9 @@
 - **Ask SubNest**: a chat that answers from the app's data only, through tools that run the same calculators, and lists the rows, inquiries and quotes it used.
 - **Audit trail**: every extraction, edit, memo draft, approval, stage change, export and sign-in, with who and when, filterable and exportable to CSV. Repeated edits of the same thing within 20 seconds fold into one line.
 
-The user menu switches between an analyst and a principal; it stands in for single sign-on. The pipeline, approvals and audit trail are kept in the browser's localStorage, and **Reset workspace** on the Audit trail page restores the sample data. A production deployment would need real sign-in, a database and a server-side audit store.
+`/app` asks for a sign-in. Three demo accounts (two analysts and a principal) are listed on the sign-in page and in [DEMO.md](DEMO.md), which also has a 5-minute walkthrough. The check runs in the browser: it is a demo gate standing in for single sign-on, not security. The user menu can switch accounts and sign out.
+
+The workspace is filled with synthetic data: 14 pipeline deals, two weeks of audit history, and three generated offering memos (`shared/synthetic.ts`, fixed seed) besides The Calloway Building, each with its own reconciliation problems to catch. All four memos work in Demo mode. The pipeline, approvals and audit trail are kept in the browser's localStorage, and **Reset workspace** on the Audit trail page restores the sample data. A production deployment would need real sign-in, a database and a server-side audit store.
 
 All names, buildings and figures are fictional sample data.
 

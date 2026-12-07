@@ -4,7 +4,8 @@ import { HowItWorks } from './components/HowItWorks';
 import { DealDesk } from './tabs/DealDesk';
 import { DealProvider } from './state/DealState';
 import { LeasingProvider } from './state/LeasingState';
-import { WorkspaceProvider } from './state/Workspace';
+import { WorkspaceProvider, useWorkspace } from './state/Workspace';
+import { SignIn } from './pages/SignIn';
 import { Leasing } from './tabs/Leasing';
 import { Ask } from './tabs/Ask';
 import { Pipeline } from './pages/Pipeline';
@@ -39,11 +40,16 @@ export default function App() {
     <WorkspaceProvider>
       <DealProvider>
         <LeasingProvider>
-          <Workspace />
+          <Gate />
         </LeasingProvider>
       </DealProvider>
     </WorkspaceProvider>
   );
+}
+
+function Gate() {
+  const ws = useWorkspace();
+  return ws.signedIn ? <Workspace /> : <SignIn />;
 }
 
 function Workspace() {

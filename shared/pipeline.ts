@@ -28,6 +28,8 @@ export interface PipelineDeal {
   holdYears: number | null;
   /** True for the deal backed by the bundled sample memo (it can be opened in Deal Desk). */
   sampleMemo?: boolean;
+  /** An offering memo is on file, so the deal can be opened in Deal Desk. */
+  hasMemo?: boolean;
   /** Deals saved from Deal Desk carry the memo's name so they can be matched again. */
   source: 'deal-desk' | 'sample';
   updatedAt: string;
@@ -102,8 +104,8 @@ export function dealFromDesk(
   return {
     id: `deal-${slug(name) || 'untitled'}`,
     name,
-    submarket: strField(ex.fields.submarket),
-    assetType: strField(ex.fields.buildingClass) ? `Office · ${strField(ex.fields.buildingClass)}` : 'Office',
+    submarket: strField(ex.fields.submarket)?.split(',')[0] ?? null,
+    assetType: strField(ex.fields.buildingClass) ?? 'Office',
     stage: o.stage ?? 'Underwriting',
     owner: o.owner,
     price: m.price,
@@ -113,16 +115,17 @@ export function dealFromDesk(
     leveredIrr: r?.base.leveredIrr ?? null,
     holdYears: r?.ops.assumptions.holdYears ?? null,
     sampleMemo: o.sampleMemo,
+    hasMemo: true,
     source: 'deal-desk',
     updatedAt: o.now,
   };
 }
 
-/** Insert or replace by id, keeping the stage a person already chose. */
+/** Insert or replace by id, keeping the stage, note and labels a person already chose. */
 export function upsertDeal(deals: PipelineDeal[], next: PipelineDeal): PipelineDeal[] {
   const i = deals.findIndex((d) => d.id === next.id);
   if (i < 0) return [next, ...deals];
   const out = deals.slice();
-  out[i] = { ...next, stage: deals[i].stage, note: deals[i].note };
+  out[i] = { ...next, stage: deals[i].stage, note: deals[i].note, assetType: deals[i].assetType, submarket: deals[i].submarket ?? next.submarket };
   return out;
 }

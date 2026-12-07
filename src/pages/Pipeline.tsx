@@ -31,8 +31,8 @@ export function Pipeline({ onOpenDeal }: { onOpenDeal: () => void }) {
   const stages = showClosed ? PIPELINE_STAGES : OPEN_STAGES;
 
   const open = (d: DealRow) => {
-    if (!d.sampleMemo && d.source !== 'deal-desk') return;
-    if (d.sampleMemo) ws.requestOpenSample();
+    if (!d.hasMemo) return;
+    ws.requestOpen(d.id);
     onOpenDeal();
   };
 
@@ -190,7 +190,7 @@ function StageSelect({ value, onChange, name }: { value: PipelineStage; onChange
 }
 
 function DealCard({ d, approval, onOpen, onStage }: { d: DealRow; approval?: ApprovalStatus; onOpen: () => void; onStage: (s: PipelineStage) => void }) {
-  const openable = d.sampleMemo || d.source === 'deal-desk';
+  const openable = !!d.hasMemo;
   const owner = USERS.find((u) => u.name === d.owner);
   return (
     <article className="rounded-lg bg-white p-3 shadow-[0_1px_2px_rgba(28,26,23,0.05)] ring-1 ring-slate-200 transition-shadow hover:shadow-[0_4px_14px_-6px_rgba(28,26,23,0.2)]">
@@ -243,7 +243,7 @@ function DealCard({ d, approval, onOpen, onStage }: { d: DealRow; approval?: App
             {d.leveredIrr == null ? 'Underwrite' : 'Open'}
           </Button>
         ) : (
-          <span className="text-[11.5px] text-slate-400">No memo uploaded</span>
+          <span className="text-[11.5px] text-slate-400">No memo yet</span>
         )}
       </div>
     </article>

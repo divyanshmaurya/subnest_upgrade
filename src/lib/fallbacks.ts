@@ -13,6 +13,7 @@ import { heuristicExtract, templateReply } from '../../shared/leasingFallback';
 import { scriptedAnswer, unscriptedAnswer } from '../../shared/askScript';
 import { looksLikeSampleMemo } from '../data/sampleMemo';
 import { SAMPLE_EXTRACTION } from '../data/sampleExtraction';
+import { findSyntheticMemo } from '../data/syntheticDeals';
 import { SAMPLE_INQUIRY_EXTRACTIONS } from '../data/inquiryExtractions';
 import { SAMPLE_INQUIRIES } from '../data/inquiries';
 
@@ -27,7 +28,11 @@ type Handler<K extends AITask> = (input: TaskInput<K>) => Fallback<TaskOutput<K>
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 const handlers: { [K in AITask]?: Handler<K> } = {
-  extractMemo: (input) => (looksLikeSampleMemo(input.text) ? { data: clone(SAMPLE_EXTRACTION) } : null),
+  extractMemo: (input) => {
+    if (looksLikeSampleMemo(input.text)) return { data: clone(SAMPLE_EXTRACTION) };
+    const syn = findSyntheticMemo(input.text);
+    return syn ? { data: clone(syn.extraction), note: `prepared result for the synthetic ${syn.spec.name} memo` } : null;
+  },
   draftMemo: (input) => ({ data: { memo: templateMemo(input) }, note: 'template draft from the computed metrics' }),
   extractInquiry: (input) => {
     const sample = SAMPLE_INQUIRIES.find((q) => q.id === input.id);

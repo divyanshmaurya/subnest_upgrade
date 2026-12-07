@@ -2,8 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { appendAudit, type AuditCategory, type AuditEntry } from '../../shared/audit';
 import { upsertDeal, type PipelineDeal, type PipelineStage } from '../../shared/pipeline';
 import { SAMPLE_PIPELINE } from '../data/pipeline';
+import { AUDIT_SEED } from '../data/auditSeed';
+import { checkDemoLogin } from '../data/demoAccounts';
 
-// The demo workspace: who is signed in (a role switcher stands in for SSO), the deal
+// The demo workspace: who is signed in (demo accounts stand in for SSO), the deal
 // pipeline, IC approvals and the audit trail. Kept in this browser's localStorage.
 
 export type Role = 'Analyst' | 'Principal';
@@ -19,6 +21,7 @@ export interface WorkspaceUser {
 export const USERS: WorkspaceUser[] = [
   { id: 'u-avery', name: 'Avery Chen', initials: 'AC', role: 'Analyst', title: 'Acquisitions analyst' },
   { id: 'u-morgan', name: 'Morgan Ellis', initials: 'ME', role: 'Principal', title: 'Principal, investment committee' },
+  { id: 'u-riley', name: 'Riley Okafor', initials: 'RO', role: 'Analyst', title: 'Acquisitions analyst' },
 ];
 
 export const WORKSPACE_NAME = 'Harbor Point Capital';
@@ -37,17 +40,19 @@ export interface Approval {
 }
 
 interface Persisted {
-  v: 1;
+  v: 2;
   userId: string;
+  /** Null until someone signs in with a demo account. */
+  signedInAt: string | null;
   audit: AuditEntry[];
   deals: PipelineDeal[];
   approvals: Record<string, Approval>;
 }
 
-const KEY = 'subnest.workspace.v1';
+const KEY = 'subnest.workspace.v2';
 
 function fresh(): Persisted {
-  return { v: 1, userId: USERS[0].id, audit: [], deals: SAMPLE_PIPELINE, approvals: {} };
+  return { v: 2, userId: USERS[0].id, signedInAt: null, audit: AUDIT_SEED, deals: SAMPLE_PIPELINE, approvals: {} };
 }
 
 function load(): Persisted {
@@ -55,7 +60,7 @@ function load(): Persisted {
     const raw = localStorage.getItem(KEY);
     if (!raw) return fresh();
     const p = JSON.parse(raw) as Persisted;
-    if (p?.v !== 1 || !Array.isArray(p.deals) || !Array.isArray(p.audit)) return fresh();
+    if (p?.v !== 2 || !Array.isArray(p.deals) || !Array.isArray(p.audit)) return fresh();
     return { ...fresh(), ...p, approvals: p.approvals ?? {} };
   } catch {
     return fresh();
@@ -74,6 +79,10 @@ export function fingerprint(s: string): string {
 
 interface WorkspaceValue {
   user: WorkspaceUser;
+  signedIn: boolean;
+  /** Returns an error message, or null when signed in. */
+  signIn: (email: string, password: string) => string | null;
+  signOut: () => void;
   setUserId: (id: string) => void;
   audit: AuditEntry[];
   log: (category: AuditCategory, action: string, target: string, detail: string, opts?: { coalesce?: boolean }) => void;
@@ -83,9 +92,9 @@ interface WorkspaceValue {
   approvals: Record<string, Approval>;
   setApproval: (dealId: string, a: Approval) => void;
   reset: () => void;
-  /** Ask Deal Desk to load the sample memo (set by the Pipeline, read by Deal Desk). */
-  openRequest: number;
-  requestOpenSample: () => void;
+  /** Ask Deal Desk to load a deal's memo (set by the Pipeline, read by Deal Desk). */
+  openRequest: { dealId: string; n: number } | null;
+  requestOpen: (dealId: string) => void;
 }
 
 const Ctx = createContext<WorkspaceValue | null>(null);
@@ -95,7 +104,7 @@ const newId = () => `${Date.now().toString(36)}-${(seq++).toString(36)}`;
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<Persisted>(load);
-  const [openRequest, setOpenRequest] = useState(0);
+  const [openRequest, setOpenRequest] = useState<{ dealId: string; n: number } | null>(null);
   const first = useRef(true);
 
   useEffect(() => {
@@ -130,6 +139,23 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     [log],
   );
 
+  const signIn = useCallback(
+    (email: string, password: string) => {
+      const acct = checkDemoLogin(email, password);
+      if (!acct) return 'That email and password don’t match a demo account.';
+      const u = USERS.find((x) => x.id === acct.userId)!;
+      setState((s) => ({ ...s, userId: u.id, signedInAt: new Date().toISOString() }));
+      log('workspace', 'Signed in', WORKSPACE_NAME, `${u.name} (${u.role}) with ${acct.email}`);
+      return null;
+    },
+    [log],
+  );
+
+  const signOut = useCallback(() => {
+    log('workspace', 'Signed out', WORKSPACE_NAME, 'Session ended');
+    setState((s) => ({ ...s, signedInAt: null }));
+  }, [log]);
+
   const saveDeal = useCallback((d: PipelineDeal) => setState((s) => ({ ...s, deals: upsertDeal(s.deals, d) })), []);
 
   const stateRef = useRef(state);
@@ -158,11 +184,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setState(fresh());
   }, []);
 
-  const requestOpenSample = useCallback(() => setOpenRequest((n) => n + 1), []);
+  const requestOpen = useCallback((dealId: string) => setOpenRequest((r) => ({ dealId, n: (r?.n ?? 0) + 1 })), []);
 
   const value = useMemo<WorkspaceValue>(
     () => ({
       user,
+      signedIn: !!state.signedInAt,
+      signIn,
+      signOut,
       setUserId,
       audit: state.audit,
       log,
@@ -173,9 +202,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setApproval,
       reset,
       openRequest,
-      requestOpenSample,
+      requestOpen,
     }),
-    [user, setUserId, state.audit, log, state.deals, saveDeal, setStage, state.approvals, setApproval, reset, openRequest, requestOpenSample],
+    [user, state.signedInAt, signIn, signOut, setUserId, state.audit, log, state.deals, saveDeal, setStage, state.approvals, setApproval, reset, openRequest, requestOpen],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

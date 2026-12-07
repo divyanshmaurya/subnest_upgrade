@@ -234,7 +234,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
       </button>
       {open && (
         <div className={cx('absolute z-50 w-72 animate-panel-in rounded-xl bg-white p-1.5 shadow-[0_16px_40px_-12px_rgba(15,23,42,0.3)] ring-1 ring-slate-200', compact ? 'right-0 top-11' : 'bottom-12 left-0')}>
-          <div className="px-3 pt-1.5 pb-1 text-[11px] font-semibold text-slate-500">Switch user (demo sign-in)</div>
+          <div className="px-3 pt-1.5 pb-1 text-[11px] font-semibold text-slate-500">Switch demo account</div>
           {USERS.map((u) => (
             <button
               key={u.id}
@@ -255,9 +255,19 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
               {u.id === ws.user.id && <span className="text-[12px] font-semibold text-ink-600">✓</span>}
             </button>
           ))}
-          <div className="mt-1 border-t border-slate-100 px-3 pt-2 pb-1.5 text-[11.5px] leading-snug text-slate-500">
+          <div className="mt-1 border-t border-slate-100 px-3 pt-2 pb-1 text-[11.5px] leading-snug text-slate-500">
             Principals approve investment memos; analysts submit them. Every switch is recorded in the audit trail.
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              ws.signOut();
+            }}
+            className="mt-1 w-full rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Sign out
+          </button>
         </div>
       )}
     </div>
