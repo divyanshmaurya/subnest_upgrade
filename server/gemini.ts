@@ -11,6 +11,8 @@ export const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta
 export interface GeminiPart {
   text?: string;
   thought?: boolean;
+  /** Audio or other media, base64. Requests send it; speech models return it. */
+  inlineData?: { mimeType: string; data: string };
   thoughtSignature?: string;
   functionCall?: { id?: string; name: string; args?: Record<string, unknown> };
   functionResponse?: { id?: string; name: string; response: Record<string, unknown> };
@@ -30,13 +32,16 @@ export interface FunctionDeclaration {
 export interface GeminiRequest {
   apiKey: string;
   model: string;
-  system: string;
+  /** Omitted for speech models, which do not take a system instruction. */
+  system?: string;
   contents: GeminiContent[];
   maxOutputTokens: number;
   /** JSON Schema for structured output; omit for free text. */
   jsonSchema?: Record<string, unknown>;
   tools?: FunctionDeclaration[];
   thinkingLevel?: 'low' | 'medium' | 'high';
+  /** Speech synthesis: ask for audio in a prebuilt voice. */
+  speech?: { voiceName: string };
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
   /** Override the API base URL (testing or a proxy). */
@@ -48,6 +53,8 @@ export interface GeminiResult {
   text: string;
   functionCalls: { id?: string; name: string; args: Record<string, unknown> }[];
   finishReason: string;
+  /** The first media part of the answer (speech models). */
+  audio: { mimeType: string; data: string } | null;
 }
 
 export class GeminiError extends Error {
@@ -67,11 +74,12 @@ function buildBody(req: GeminiRequest, compat: boolean): Record<string, unknown>
     if (!compat) generationConfig.responseJsonSchema = req.jsonSchema;
   }
   if (!compat && req.thinkingLevel) generationConfig.thinkingConfig = { thinkingLevel: req.thinkingLevel };
-  const body: Record<string, unknown> = {
-    systemInstruction: { parts: [{ text: req.system }] },
-    contents: req.contents,
-    generationConfig,
-  };
+  if (req.speech) {
+    generationConfig.responseModalities = ['AUDIO'];
+    generationConfig.speechConfig = { voiceConfig: { prebuiltVoiceConfig: { voiceName: req.speech.voiceName } } };
+  }
+  const body: Record<string, unknown> = { contents: req.contents, generationConfig };
+  if (req.system) body.systemInstruction = { parts: [{ text: req.system }] };
   if (req.tools?.length) body.tools = [{ functionDeclarations: req.tools }];
   return body;
 }
@@ -121,11 +129,13 @@ export async function generate(req: GeminiRequest): Promise<GeminiResult> {
   const functionCalls = parts
     .filter((p) => p.functionCall)
     .map((p) => ({ id: p.functionCall!.id, name: p.functionCall!.name, args: p.functionCall!.args ?? {} }));
+  const media = parts.find((p) => p.inlineData?.data)?.inlineData ?? null;
   return {
     content: { role: 'model', parts },
     text,
     functionCalls,
     finishReason: cand.finishReason ?? 'UNKNOWN',
+    audio: media,
   };
 }
 

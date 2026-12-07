@@ -8,7 +8,7 @@ import { dedupeSources } from '../shared/askScript.js';
 import { checkNumbersGrounded } from '../shared/grounding.js';
 import type { AskAnswer, SourceRef, ToolCallTrace } from '../shared/types.js';
 import { generate, type GeminiContent, type GeminiPart } from './gemini.js';
-import { ASK_SYSTEM } from './prompts.js';
+import { ASK_SYSTEM, CHAT_SYSTEM, CHAT_VOICE_RULES } from './prompts.js';
 import { TaskInputError, TaskOutputError, type TaskContext } from './tasks.js';
 
 /** Model turns allowed per question (each may call several tools). */
@@ -19,7 +19,7 @@ const MAX_QUESTION_CHARS = 600;
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
 
-export function parseAskInput(input: unknown): AskInput {
+export function parseAskInput(input: unknown, maxTurns = 3): AskInput {
   if (!isObj(input)) throw new TaskInputError('input must be an object');
   const question = typeof input.question === 'string' ? input.question.trim() : '';
   if (!question) throw new TaskInputError('input.question must be a non-empty string');
@@ -34,7 +34,7 @@ export function parseAskInput(input: unknown): AskInput {
   const history: AskTurn[] = Array.isArray(input.history)
     ? input.history
         .filter((t): t is Obj => isObj(t) && typeof t.question === 'string' && typeof t.answer === 'string')
-        .slice(-3)
+        .slice(-maxTurns)
         .map((t) => ({ question: String(t.question).slice(0, MAX_QUESTION_CHARS), answer: String(t.answer).slice(0, 1200) }))
     : [];
   return { question, history, data: d as unknown as AskData };
@@ -43,14 +43,31 @@ export function parseAskInput(input: unknown): AskInput {
 function userPrompt(i: AskInput): string {
   const parts = [`Data available through the tools:\n${describeAskData(i.data)}`];
   if (i.history.length) {
+    // Earlier answers are context only; tool results are the source of numbers.
     parts.push(`Earlier in this conversation:\n${i.history.map((t) => `Q: ${t.question}\nA: ${t.answer}`).join('\n\n')}`);
   }
   parts.push(`Question: ${i.question}`);
   return parts.join('\n\n');
 }
 
-export async function runAsk(input: unknown, ctx: TaskContext): Promise<AskAnswer> {
-  const ask = parseAskInput(input);
+export interface LoopOptions {
+  system: string;
+  /** Ask refuses answers that used no tool; chat allows them (greetings, definitions). */
+  requireTools: boolean;
+  maxTurns: number;
+}
+
+export function runAsk(input: unknown, ctx: TaskContext): Promise<AskAnswer> {
+  return runToolLoop(input, ctx, { system: ASK_SYSTEM, requireTools: true, maxTurns: 3 });
+}
+
+export function runChat(input: unknown, ctx: TaskContext): Promise<AskAnswer> {
+  const voice = isObj(input) && input.voice === true;
+  return runToolLoop(input, ctx, { system: voice ? CHAT_SYSTEM + CHAT_VOICE_RULES : CHAT_SYSTEM, requireTools: false, maxTurns: 8 });
+}
+
+async function runToolLoop(input: unknown, ctx: TaskContext, opt: LoopOptions): Promise<AskAnswer> {
+  const ask = parseAskInput(input, opt.maxTurns);
   const contents: GeminiContent[] = [{ role: 'user', parts: [{ text: userPrompt(ask) }] }];
   const sources: SourceRef[] = [];
   const toolCalls: ToolCallTrace[] = [];
@@ -60,7 +77,7 @@ export async function runAsk(input: unknown, ctx: TaskContext): Promise<AskAnswe
     const r = await generate({
       apiKey: ctx.apiKey,
       model: ctx.model,
-      system: ASK_SYSTEM,
+      system: opt.system,
       contents,
       tools: ASK_TOOL_DECLARATIONS,
       maxOutputTokens: MAX_OUTPUT_TOKENS,
@@ -76,7 +93,7 @@ export async function runAsk(input: unknown, ctx: TaskContext): Promise<AskAnswe
       if (!answer) throw new TaskOutputError('Empty answer');
       // An answer with no tool call cannot be grounded in the data, unless it says the data lacks it.
       const declined = /doesn['’]t contain|does not contain|no offering memo|not in the (app'?s )?data/i.test(answer);
-      if (toolCalls.length === 0 && !declined) throw new TaskOutputError('Answered without using the data');
+      if (opt.requireTools && toolCalls.length === 0 && !declined) throw new TaskOutputError('Answered without using the data');
       return {
         answer,
         answered: !declined,

@@ -19,7 +19,7 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
     { method: req.method ?? 'GET', headers: req.headers, body, ip: clientIp(req.headers, req.socket?.remoteAddress) },
     {
       GEMINI_API_KEY: process.env.GEMINI_API_KEY,
-      GEMINI_MODEL: process.env.GEMINI_MODEL,
+      GEMINI_MODEL: process.env.GEMINI_MODEL, GEMINI_TTS_MODEL: process.env.GEMINI_TTS_MODEL,
       ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS,
       GEMINI_BASE_URL: process.env.GEMINI_BASE_URL,
     },

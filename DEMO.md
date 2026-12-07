@@ -44,12 +44,14 @@ The three generated memos come from `shared/synthetic.ts` with a fixed seed, so 
 10. **A second deal (3:30).** On **The Ashgrove** card (LOI column), click **Underwrite**. "A different building, 36 leases, and two different problems: gross rent and occupancy don't reconcile."
 11. **Leasing (4:00).** Open **Leasing**, click **Analyze all**, open the Spanish inquiry: score, routing, two matching suites and a reply in Spanish for a person to approve.
 12. **Ask SubNest (4:30).** Ask "What is the 5-year levered IRR at a 7% exit cap?" The answer lists the assumptions and formulas it used.
-13. **Audit trail (4:45).** "Every step we just took, with who and when, plus the team's history. Export it to CSV."
+13. **Assistant and voice (4:40).** Open **Assistant** (bottom right). Click **How is the pipeline looking?**, then press the microphone and say "What is the cap rate at the asking price?" It answers and reads the answer aloud; tap the orb to interrupt, **End voice chat** to stop.
+14. **Audit trail (4:55).** "Every step we just took, with who and when, plus the team's history. Export it to CSV."
 
 To start over, open **Audit trail** and click **Reset workspace…** (or sign out and clear the site data).
 
 ## Tips
 
+- Voice needs microphone permission in the browser. With **Live AI**, Gemini transcribes and speaks (any modern browser). In **Demo mode** the browser's own speech recognition is used (Chrome, Edge or Safari) and only the suggested questions and pipeline questions have answers.
 - If the network is unreliable, set the header badge to **Demo mode** first. Every step above still works.
 - With **Live AI** on, you can also upload any offering memo PDF in Deal Desk. In Demo mode only the four memos above have prepared results.
 - The pipeline, approvals and audit trail are saved in the browser you demo from. A different browser starts fresh.

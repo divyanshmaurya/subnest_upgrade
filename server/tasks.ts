@@ -22,6 +22,8 @@ export interface TaskContext {
   signal: AbortSignal;
   fetchImpl?: typeof fetch;
   baseUrl?: string;
+  /** Speech model for the speak task. */
+  ttsModel?: string;
 }
 
 /** The input was malformed: a 400, not an upstream failure. */
@@ -95,6 +97,9 @@ export const RUNNERS: Partial<Record<AITask, TaskRunner>> = {
   },
 
   ask: (input, ctx) => import('./ask.js').then((m) => m.runAsk(input, ctx)),
+  chat: (input, ctx) => import('./ask.js').then((m) => m.runChat(input, ctx)),
+  transcribe: (input, ctx) => import('./voice.js').then((m) => m.runTranscribe(input, ctx)),
+  speak: (input, ctx) => import('./voice.js').then((m) => m.runSpeak(input, ctx)),
 
   draftReply: async (input, ctx) => {
     const data = requireObject(input);

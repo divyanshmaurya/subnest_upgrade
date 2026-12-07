@@ -22,7 +22,7 @@ function devApi(): Plugin {
             { method: req.method ?? 'GET', headers: req.headers, body: raw, ip: req.socket.remoteAddress ?? 'local' },
             {
               GEMINI_API_KEY: env.GEMINI_API_KEY,
-              GEMINI_MODEL: env.GEMINI_MODEL,
+              GEMINI_MODEL: env.GEMINI_MODEL, GEMINI_TTS_MODEL: env.GEMINI_TTS_MODEL,
               ALLOWED_ORIGINS: env.ALLOWED_ORIGINS,
               GEMINI_BASE_URL: env.GEMINI_BASE_URL,
             },

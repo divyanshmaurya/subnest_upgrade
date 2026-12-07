@@ -26,6 +26,7 @@ const KIND_LABEL: Record<SourceKind, string> = {
   formula: 'Formula',
   suite: 'Portfolio suite',
   inquiry: 'Inquiry',
+  pipeline: 'Pipeline deal',
 };
 
 function fmtArg(v: unknown): string {

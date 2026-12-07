@@ -57,6 +57,23 @@ export interface AskData {
   buildings: Building[];
   suites: Suite[];
   inquiries: AskInquiry[];
+  /** The firm's acquisitions pipeline (optional: the chat assistant sends it). */
+  pipeline?: AskPipelineDeal[];
+}
+
+export interface AskPipelineDeal {
+  name: string;
+  stage: string;
+  submarket: string | null;
+  assetType: string;
+  owner: string;
+  price: number | null;
+  noi: number | null;
+  rsf: number | null;
+  occupancy: number | null;
+  leveredIrr: number | null;
+  holdYears: number | null;
+  approval?: string | null;
 }
 
 export interface AskTurn {
@@ -650,6 +667,62 @@ const TOOLS: Record<string, { decl: ToolDeclaration; run: Runner }> = {
     },
   },
 
+  listPipelineDeals: {
+    decl: {
+      name: 'listPipelineDeals',
+      description:
+        "The firm's acquisitions pipeline: each deal's stage, submarket, asset type, owner, asking price, NOI, size, occupancy, computed going-in cap rate and price per SF, levered IRR if underwritten, and IC approval status. Also totals for open deals (Screening, Underwriting, IC review, LOI). Optionally filter by stage or by a name fragment.",
+      parameters: {
+        type: 'object',
+        properties: { stage: { type: 'string' }, name: { type: 'string' } },
+      },
+    },
+    run: (args, data) => {
+      const all = data.pipeline ?? [];
+      if (!all.length) return { result: { error: 'No pipeline data is available.' }, sources: [] };
+      const stage = str(args, 'stage')?.toLowerCase() ?? null;
+      const name = str(args, 'name')?.toLowerCase() ?? null;
+      const rows = all.filter((d) => (!stage || d.stage.toLowerCase() === stage) && (!name || d.name.toLowerCase().includes(name)));
+      const OPEN = ['screening', 'underwriting', 'ic review', 'loi'];
+      const open = all.filter((d) => OPEN.includes(d.stage.toLowerCase()));
+      const priced = open.filter((d) => d.price && d.noi != null);
+      const px = priced.reduce((s, d) => s + d.price!, 0);
+      return {
+        result: {
+          totals: {
+            openDeals: open.length,
+            openVolume: fmtMoney(open.reduce((s, d) => s + (d.price ?? 0), 0)),
+            priceWeightedCapRate: px > 0 ? fmtPct(priced.reduce((s, d) => s + d.noi!, 0) / px) : 'not available',
+          },
+          deals: rows.map((d) => ({
+            name: d.name,
+            stage: d.stage,
+            submarket: d.submarket ?? 'not stated',
+            assetType: d.assetType,
+            owner: d.owner,
+            askingPrice: fmtMoney(d.price),
+            noi: fmtMoney(d.noi),
+            size: d.rsf != null ? fmtSf(d.rsf) : 'not stated',
+            occupancy: d.occupancy != null ? fmtPct(d.occupancy) : 'not stated',
+            capRate: d.noi != null && d.price ? fmtPct(d.noi / d.price) : 'not available',
+            pricePerSf: d.price && d.rsf ? fmtPsf(pricePerSf(d.price, d.rsf)) : 'not available',
+            leveredIrr: d.leveredIrr != null ? `${fmtPct(d.leveredIrr)} over ${d.holdYears ?? '?'} years` : 'not underwritten',
+            icApproval: d.approval ?? 'none',
+          })),
+        },
+        sources: [
+          ...rows.slice(0, 12).map((d) => ({
+            kind: 'pipeline' as const,
+            id: `pipeline-${d.name}`,
+            label: d.name,
+            detail: `${d.stage} · ${fmtMoney(d.price)} · NOI ${fmtMoney(d.noi)}`,
+          })),
+          { kind: 'formula' as const, id: 'formula-pipeline-cap', label: 'Cap rate', detail: 'Going-in cap rate = NOI ÷ asking price; open-pipeline cap rate is weighted by price.' },
+        ],
+      };
+    },
+  },
+
   inquiriesForSpace: {
     decl: {
       name: 'inquiriesForSpace',
@@ -728,5 +801,6 @@ export function describeAskData(data: AskData): string {
     `Leasing portfolio (separate from the memo building): ${data.buildings.map((b) => b.name).join(', ')}; ${data.suites.length} vacant suites.`,
     `Leasing inbox: ${data.inquiries.length} inquiries, ${data.inquiries.filter((q) => q.extraction).length} analyzed.`,
   );
+  if (data.pipeline?.length) lines.push(`Acquisitions pipeline: ${data.pipeline.length} deals (listPipelineDeals).`);
   return lines.join('\n');
 }

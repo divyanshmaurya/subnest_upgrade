@@ -141,7 +141,7 @@ export interface ReplyDraft {
 
 // -------------------------------------------------------------- Ask SubNest
 
-export type SourceKind = 'rentRoll' | 'inquiry' | 'quote' | 'formula' | 'suite';
+export type SourceKind = 'rentRoll' | 'inquiry' | 'quote' | 'formula' | 'suite' | 'pipeline';
 
 export interface SourceRef {
   kind: SourceKind;

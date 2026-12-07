@@ -12,6 +12,7 @@
   - **Export to Excel**: summary, extracted fields with their quotes, rent roll, annual cash flow and sensitivity, built in the browser.
 - **Leasing**: an inbox of inquiries for vacant suites. The AI reads each one, code scores and routes it and matches it to suites, and the AI drafts a reply in the inquiry's language for a person to approve.
 - **Ask SubNest**: a chat that answers from the app's data only, through tools that run the same calculators, and lists the rows, inquiries and quotes it used.
+- **SubNest Assistant**: a chat panel on every workspace screen (bottom right) with **voice chat**. It uses the same data tools as Ask, plus the pipeline, and can also explain terms (debt yield, DSCR) and how to use the app. Voice mode is hands-free: press the microphone, talk, and it stops listening when you pause, transcribes the clip with Gemini, answers, reads the answer aloud with a Gemini voice and listens again. Tap the orb to interrupt. In Demo mode the browser's own speech recognition and voice stand in.
 - **Audit trail**: every extraction, edit, memo draft, approval, stage change, export and sign-in, with who and when, filterable and exportable to CSV. Repeated edits of the same thing within 20 seconds fold into one line.
 
 `/app` asks for a sign-in. Three demo accounts (two analysts and a principal) are listed on the sign-in page and in [DEMO.md](DEMO.md), which also has a 5-minute walkthrough. The check runs in the browser: it is a demo gate standing in for single sign-on, not security. The user menu can switch accounts and sign out.
@@ -63,7 +64,7 @@ npm run build
 ## Deploy on Vercel
 
 1. In Vercel, **Add New → Project** and import `divyanshmaurya/subnest_upgrade`. The Vite preset is detected; no settings to change.
-2. Under **Settings → Environment Variables**, add `GEMINI_API_KEY` (Production and Preview). Optional: `GEMINI_MODEL` (default `gemini-3.8-flash`), `ALLOWED_ORIGINS` (comma-separated, for extra domains that may call the API).
+2. Under **Settings → Environment Variables**, add `GEMINI_API_KEY` (Production and Preview). Optional: `GEMINI_MODEL` (default `gemini-3.8-flash`), `GEMINI_TTS_MODEL` (the assistant's speaking voice, default `gemini-3.8-flash-tts`), `ALLOWED_ORIGINS` (comma-separated, for extra domains that may call the API).
 3. Deploy. Under **Settings → Domains**, add `subnest.ai` (and `www.subnest.ai` if wanted) and set the DNS records Vercel shows at the registrar.
 4. Optional: set `VITE_SALES_EMAIL` to show a **Book a walkthrough** button on the product site (it opens an email). Without it, the site only links to the live demo.
 5. Open `/app` and check that the header badge says **Live AI**. If it says Demo mode, the key is missing or the function failed; the app still works on sample data.
@@ -74,7 +75,7 @@ The key is read only by the serverless function in `api/ai.ts`. It is never sent
 
 - The browser calls one function, `askAI({ task, input })` (`src/lib/askAI.ts`), which POSTs to `/api/ai`.
 - `api/ai.ts` is a thin adapter around a framework-agnostic handler (`server/core.ts`). Prompts and JSON schemas live on the server, keyed by task (`server/prompts.ts`).
-- Gemini is called over REST (`server/gemini.ts`) with structured JSON output for extraction tasks and function calling for Ask SubNest (`server/ask.ts`).
+- Gemini is called over REST (`server/gemini.ts`) with structured JSON output for extraction tasks and function calling for Ask SubNest and the assistant (`server/ask.ts`). Voice (`server/voice.ts`): the browser records 16 kHz WAV and the server sends it to Gemini as inline audio to transcribe; replies are synthesized by the speech model and returned as WAV. The key never reaches the browser.
 - Protections: POST only, same-origin check, input capped at 24,000 characters, output capped at 4,000 tokens, a per-IP rate limit (20 a minute, in memory, best effort), a 22-second server deadline, and logs that hold only the task name and an error code, never document text.
 - If the API is missing, slow (25 s) or failing, the client shows a bundled or scripted result with the note "Live AI unavailable — showing …".
 

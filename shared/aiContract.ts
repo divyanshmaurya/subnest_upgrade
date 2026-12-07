@@ -8,6 +8,29 @@ import type { MemoInput } from './memo.js';
 export const MAX_INPUT_CHARS = 24_000;
 export const MAX_OUTPUT_TOKENS = 4_000;
 export const CLIENT_TIMEOUT_MS = 25_000;
+/** Voice clips: base64 WAV, 16 kHz mono, about 40 seconds at most. */
+export const MAX_AUDIO_CHARS = 1_800_000;
+/** Text sent to speech synthesis in one request. */
+export const MAX_SPEAK_CHARS = 1_500;
+
+export interface ChatInput extends AskInput {
+  /** Spoken conversation: short, plain sentences that read well aloud. */
+  voice?: boolean;
+}
+export interface TranscribeInput {
+  /** Base64 audio, without a data: prefix. */
+  audio: string;
+  mimeType: string;
+}
+export interface SpeakInput {
+  text: string;
+  voice?: string;
+}
+export interface SpeakOutput {
+  /** Base64 WAV audio. */
+  audio: string;
+  mimeType: 'audio/wav';
+}
 
 export interface ReplyInput {
   inquiryId: string;
@@ -35,13 +58,16 @@ export interface TaskMap {
   extractInquiry: { input: { id: string; text: string }; output: InquiryExtraction };
   draftReply: { input: ReplyInput; output: ReplyDraft };
   ask: { input: AskInput; output: AskAnswer };
+  chat: { input: ChatInput; output: AskAnswer };
+  transcribe: { input: TranscribeInput; output: { text: string } };
+  speak: { input: SpeakInput; output: SpeakOutput };
 }
 
 export type AITask = keyof TaskMap;
 export type TaskInput<K extends AITask> = TaskMap[K]['input'];
 export type TaskOutput<K extends AITask> = TaskMap[K]['output'];
 
-export const AI_TASKS: AITask[] = ['ping', 'extractMemo', 'draftMemo', 'extractInquiry', 'draftReply', 'ask'];
+export const AI_TASKS: AITask[] = ['ping', 'extractMemo', 'draftMemo', 'extractInquiry', 'draftReply', 'ask', 'chat', 'transcribe', 'speak'];
 
 export type { AskInput };
 

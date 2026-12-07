@@ -11,6 +11,7 @@ import { Ask } from './tabs/Ask';
 import { Pipeline } from './pages/Pipeline';
 import { AuditTrail } from './pages/AuditTrail';
 import { checkLiveAI } from './lib/askAI';
+import { ChatAssistant } from './components/ChatAssistant';
 
 const Landing = lazy(() => import('./pages/Landing'));
 
@@ -107,6 +108,7 @@ function Workspace() {
         </footer>
       </div>
       <HowItWorks open={howOpen} onClose={closeHow} />
+      <ChatAssistant />
     </div>
   );
 }

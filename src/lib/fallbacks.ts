@@ -16,6 +16,7 @@ import { SAMPLE_EXTRACTION } from '../data/sampleExtraction';
 import { findSyntheticMemo } from '../data/syntheticDeals';
 import { SAMPLE_INQUIRY_EXTRACTIONS } from '../data/inquiryExtractions';
 import { SAMPLE_INQUIRIES } from '../data/inquiries';
+import { chatFallback } from './chatFallback';
 
 export interface Fallback<T> {
   data: T;
@@ -48,6 +49,7 @@ const handlers: { [K in AITask]?: Handler<K> } = {
       ? { data: scripted, note: 'scripted answer from the same tools and data' }
       : { data: unscriptedAnswer(), note: 'a notice: free-form questions need Live AI' };
   },
+  chat: (input) => chatFallback(input),
 };
 
 export function registerFallback<K extends AITask>(task: K, handler: Handler<K>) {

@@ -5,7 +5,7 @@
 // Protections: POST only, same-origin check, input capped at MAX_INPUT_CHARS, output capped
 // at MAX_OUTPUT_TOKENS, per-IP rate limit, and no logging of request or document text.
 
-import { isAITask, MAX_INPUT_CHARS } from '../shared/aiContract.js';
+import { isAITask, MAX_AUDIO_CHARS, MAX_INPUT_CHARS } from '../shared/aiContract.js';
 import { clientIp, isSameOrigin, RateLimiter, type HeaderBag } from './guards.js';
 import { GeminiError } from './gemini.js';
 import { RUNNERS, TaskInputError, TaskOutputError } from './tasks.js';
@@ -17,6 +17,8 @@ export const SERVER_DEADLINE_MS = 22_000;
 export interface AIEnv {
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  /** Speech model for voice replies. */
+  GEMINI_TTS_MODEL?: string;
   ALLOWED_ORIGINS?: string;
   /** Optional: a different Gemini base URL (a proxy, or a local mock in tests). */
   GEMINI_BASE_URL?: string;
@@ -44,7 +46,8 @@ export interface AIDeps {
   log?: (msg: string) => void;
 }
 
-const defaultLimiter = new RateLimiter(20, 60_000);
+// A voice turn makes three calls (transcribe, chat, speak), so the budget allows for that.
+const defaultLimiter = new RateLimiter(40, 60_000);
 
 function reply(status: number, body: AIResponse['body'], extra: Record<string, string> = {}): AIResponse {
   return {
@@ -75,7 +78,7 @@ export async function handleAIRequest(req: AIRequest, env: AIEnv, deps: AIDeps =
 
   let body = req.body;
   if (typeof body === 'string') {
-    if (body.length > MAX_INPUT_CHARS + 4_000) return reply(413, { ok: false, error: 'Request too large' });
+    if (body.length > MAX_AUDIO_CHARS + 4_000) return reply(413, { ok: false, error: 'Request too large' });
     try {
       body = JSON.parse(body);
     } catch {
@@ -85,8 +88,10 @@ export async function handleAIRequest(req: AIRequest, env: AIEnv, deps: AIDeps =
   if (!body || typeof body !== 'object') return reply(400, { ok: false, error: 'Invalid request' });
   const { task, input } = body as { task?: unknown; input?: unknown };
   if (!isAITask(task)) return reply(400, { ok: false, error: 'Unknown task' });
-  if (JSON.stringify(input ?? {}).length > MAX_INPUT_CHARS) {
-    return reply(413, { ok: false, error: `Input over ${MAX_INPUT_CHARS} characters` });
+  // Voice clips get their own, larger cap (checked again by the transcribe task).
+  const cap = task === 'transcribe' ? MAX_AUDIO_CHARS + 2_000 : MAX_INPUT_CHARS;
+  if (JSON.stringify(input ?? {}).length > cap) {
+    return reply(413, { ok: false, error: `Input over ${cap} characters` });
   }
 
   const model = env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
@@ -106,6 +111,7 @@ export async function handleAIRequest(req: AIRequest, env: AIEnv, deps: AIDeps =
       signal: ctrl.signal,
       fetchImpl: deps.fetchImpl,
       baseUrl: env.GEMINI_BASE_URL?.trim() || undefined,
+      ttsModel: env.GEMINI_TTS_MODEL?.trim() || undefined,
     });
     return reply(200, { ok: true, data });
   } catch (err) {
