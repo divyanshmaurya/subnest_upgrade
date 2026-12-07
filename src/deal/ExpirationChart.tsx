@@ -25,7 +25,7 @@ export function ExpirationChart() {
             role="radio"
             aria-checked={measure === m}
             onClick={() => setMeasure(m)}
-            className={cx('rounded-md px-2.5 py-1 font-medium', measure === m ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100')}
+            className={cx('rounded-md px-2.5 py-1 font-medium', measure === m ? 'bg-ink-800 text-white' : 'text-slate-600 hover:bg-slate-100')}
           >
             {m === 'sf' ? 'SF' : 'Rent'}
           </button>

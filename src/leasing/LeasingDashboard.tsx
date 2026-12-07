@@ -17,7 +17,7 @@ export function LeasingDashboard() {
   const totalSf = BUILDINGS.reduce((s, b) => s + b.totalSf, 0);
 
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2">
       <Card
         title="Vacancy by building"
         subtitle={

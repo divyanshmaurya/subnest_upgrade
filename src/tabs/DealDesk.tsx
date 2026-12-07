@@ -1,32 +1,34 @@
 import { useDeal } from '../state/DealState';
 import { SourcePanel } from '../deal/SourcePanel';
-import { KpiStrip } from '../deal/KpiStrip';
+import { PropertyHeader } from '../deal/PropertyHeader';
 import { CrossChecks } from '../deal/CrossChecks';
 import { FieldsTable } from '../deal/FieldsTable';
 import { RentRollTable } from '../deal/RentRollTable';
 import { ExpirationChart } from '../deal/ExpirationChart';
 import { FinancingPanel } from '../deal/FinancingPanel';
 import { MemoPanel } from '../deal/MemoPanel';
-import { fmtDate } from '../../shared/format';
+import { Eyebrow, PageHeader } from '../components/ui';
+import { SAFEGUARDS } from '../components/HowItWorks';
 
 export function DealDesk() {
   const d = useDeal();
-  const name = d.extraction?.fields.propertyName.value;
+  const loaded = !!(d.extraction && d.metrics);
   return (
-    <div className="space-y-4">
-      <SourcePanel />
-      {d.extraction && d.metrics ? (
+    <div className="space-y-4 sm:space-y-5">
+      <PageHeader
+        eyebrow="Acquisitions"
+        title="Deal Desk"
+        description="Underwrite an offering memo: each figure is extracted with its source quote, every metric is computed in code, and anything that doesn’t reconcile is flagged."
+      />
+      {loaded ? (
         <>
-          <div className="flex flex-wrap items-baseline justify-between gap-2 pt-1">
-            <h2 className="text-[18px] font-semibold text-slate-900">{name ? String(name) : 'Extracted deal'}</h2>
-            <span className="text-[12px] text-slate-500">Rent roll as of {fmtDate(d.metrics.asOf)}</span>
-          </div>
-          <KpiStrip />
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <SourcePanel />
+          <PropertyHeader />
+          <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
             <CrossChecks />
             <ExpirationChart />
           </div>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
             <FieldsTable />
             <FinancingPanel />
           </div>
@@ -34,20 +36,36 @@ export function DealDesk() {
           <MemoPanel />
         </>
       ) : (
-        <EmptyState />
+        <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="min-w-0">
+            <SourcePanel />
+          </div>
+          <Safeguards />
+        </div>
       )}
     </div>
   );
 }
 
-function EmptyState() {
+/** Shown before a memo is loaded: what the sample is and how the figures are kept honest. */
+function Safeguards() {
   return (
-    <div className="rounded-xl border border-dashed border-slate-300 bg-white px-5 py-8 text-center">
-      <p className="text-[15px] font-medium text-slate-800">Start with the sample offering memo</p>
-      <p className="mx-auto mt-1 max-w-xl text-[13px] text-slate-500">
-        A fictional 22-story Midtown South office building with 14 tenants. SubNest extracts the figures with source quotes,
-        computes the underwriting metrics in code, and flags anything that doesn’t reconcile.
+    <aside className="rounded-xl bg-ink-900 px-5 py-5 text-white shadow-[0_1px_2px_rgba(12,23,41,0.2)] sm:px-6 sm:py-6">
+      <Eyebrow className="text-brass-300">How the figures are kept honest</Eyebrow>
+      <p className="mt-2 text-[13.5px] leading-relaxed text-ink-100">
+        The sample is a fictional 22-story Midtown South office building with 14 tenants and one figure that doesn’t reconcile.
       </p>
-    </div>
+      <ol className="mt-5 space-y-4 border-t border-white/10 pt-5">
+        {SAFEGUARDS.map((s, i) => (
+          <li key={s.title} className="flex gap-3.5">
+            <span className="font-serif text-[20px] leading-none font-semibold text-brass-300 tnum">{i + 1}</span>
+            <div>
+              <h3 className="text-[14px] font-semibold text-white">{s.title}</h3>
+              <p className="mt-1 text-[12.5px] leading-relaxed text-ink-200">{s.short}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </aside>
   );
 }

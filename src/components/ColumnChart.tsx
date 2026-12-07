@@ -11,7 +11,7 @@ export interface Column {
   tooltip: ReactNode;
 }
 
-const SERIES = '#257de0';
+const SERIES = '#2e5c8a';
 
 function niceStep(max: number, target = 4): number {
   if (max <= 0) return 1;

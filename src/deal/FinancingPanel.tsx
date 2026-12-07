@@ -21,7 +21,7 @@ function PctInput({ label, value, onChange, min, max, step }: { label: string; v
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full accent-slate-900"
+        className="w-full accent-ink-700"
       />
     </div>
   );
@@ -50,7 +50,7 @@ export function FinancingPanel() {
                 role="radio"
                 aria-checked={fin.amortYears === y}
                 onClick={() => d.setFinancing({ ...fin, amortYears: y })}
-                className={cx('rounded-md px-2.5 py-1 font-medium', fin.amortYears === y ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100')}
+                className={cx('rounded-md px-2.5 py-1 font-medium', fin.amortYears === y ? 'bg-ink-800 text-white' : 'text-slate-600 hover:bg-slate-100')}
               >
                 {y === 0 ? 'Interest-only' : `${y} yr`}
               </button>

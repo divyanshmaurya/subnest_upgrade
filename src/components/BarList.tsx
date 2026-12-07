@@ -3,7 +3,7 @@
 
 import { useState, type ReactNode } from 'react';
 
-const SERIES = '#257de0';
+const SERIES = '#2e5c8a';
 
 export interface BarRow {
   key: string;

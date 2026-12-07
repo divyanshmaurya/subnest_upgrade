@@ -7,7 +7,7 @@ import { ASK_TOOL_DECLARATIONS, type AskTurn } from '../../shared/askTools';
 import { SUGGESTED_QUESTIONS } from '../../shared/askScript';
 import { strField } from '../../shared/deal';
 import type { AskAnswer, SourceKind, SourceRef, ToolCallTrace } from '../../shared/types';
-import { Badge, Button, Card, Note, ResultNote, Spinner, StatusIcon, cx } from '../components/ui';
+import { Badge, Button, Card, Note, PageHeader, ResultNote, Spinner, StatusIcon, cx } from '../components/ui';
 import { MiniMarkdown } from '../components/MiniMarkdown';
 import { BUILDINGS, SUITES } from '../data/portfolio';
 
@@ -217,7 +217,13 @@ export function Ask() {
   };
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+    <div className="space-y-4 sm:space-y-5">
+    <PageHeader
+      eyebrow="Research"
+      title="Ask SubNest"
+      description="Questions answered only from the app’s data, through the same tested calculators, with the rent-roll rows, inquiries and quotes each answer used."
+    />
+    <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="min-w-0 space-y-4">
         {!deal.extraction && (
           <Note tone="warn">
@@ -228,8 +234,8 @@ export function Ask() {
           </Note>
         )}
         <Card
-          title="Ask SubNest"
-          subtitle="Answers come only from the app's data, and list the rows, inquiries and quotes they used."
+          title="Conversation"
+          subtitle="Each answer lists the tools it called and the data it used."
           actions={
             messages.length > 0 ? (
               <Button size="sm" variant="ghost" disabled={pending} onClick={() => setMessages([])}>
@@ -247,7 +253,7 @@ export function Ask() {
             {messages.map((m) => (
               <div key={m.id} className="space-y-2.5">
                 <div className="flex justify-end">
-                  <div className="max-w-[85%] rounded-2xl rounded-br-md bg-slate-900 px-3.5 py-2 text-[14px] text-white">{m.question}</div>
+                  <div className="max-w-[85%] rounded-lg rounded-br-sm bg-ink-800 px-3.5 py-2 text-[14px] text-white">{m.question}</div>
                 </div>
                 <Answer m={m} />
               </div>
@@ -262,7 +268,7 @@ export function Ask() {
                 type="button"
                 disabled={pending}
                 onClick={() => void send(s.question)}
-                className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-left text-[12.5px] text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50"
+                className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-left text-[12.5px] text-slate-700 transition-colors hover:border-ink-300 hover:bg-ink-50 hover:text-ink-800 disabled:opacity-50"
               >
                 {s.question}
               </button>
@@ -289,9 +295,10 @@ export function Ask() {
           </form>
         </Card>
       </div>
-      <div className="min-w-0 lg:sticky lg:top-28 lg:self-start">
+      <div className="min-w-0 lg:sticky lg:top-20 lg:self-start">
         <DataPanel />
       </div>
+    </div>
     </div>
   );
 }

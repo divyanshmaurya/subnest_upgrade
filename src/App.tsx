@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Header, TABS, type TabKey } from './components/Header';
+import { useCallback, useEffect, useState } from 'react';
+import { PrototypeStrip, Sidebar, TABS, TopBar, type TabKey } from './components/Header';
 import { HowItWorks } from './components/HowItWorks';
 import { DealDesk } from './tabs/DealDesk';
 import { DealProvider } from './state/DealState';
@@ -13,17 +13,9 @@ function tabFromHash(): TabKey {
   return (TABS.find((t) => t.key === h)?.key ?? 'deal') as TabKey;
 }
 
-function readHowOpen(): boolean {
-  try {
-    return localStorage.getItem('subnest.howHidden') !== '1';
-  } catch {
-    return true;
-  }
-}
-
 export default function App() {
   const [tab, setTab] = useState<TabKey>(tabFromHash);
-  const [howOpen, setHowOpen] = useState(readHowOpen);
+  const [howOpen, setHowOpen] = useState(false);
   // Tabs mount on first visit (so nothing calls the AI for a tab nobody opened) and then stay mounted.
   const [visited, setVisited] = useState<Set<TabKey>>(() => new Set([tabFromHash()]));
 
@@ -45,22 +37,17 @@ export default function App() {
     window.scrollTo({ top: 0 });
   };
 
-  const toggleHow = (open: boolean) => {
-    setHowOpen(open);
-    try {
-      localStorage.setItem('subnest.howHidden', open ? '0' : '1');
-    } catch {
-      /* ignore */
-    }
-  };
+  const closeHow = useCallback(() => setHowOpen(false), []);
 
   return (
     <DealProvider>
       <LeasingProvider>
-      <div className="flex min-h-dvh flex-col">
-        <Header tab={tab} onTab={selectTab} howOpen={howOpen} onToggleHow={() => toggleHow(!howOpen)} />
-        {howOpen && <HowItWorks onClose={() => toggleHow(false)} />}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-4 sm:px-6 sm:py-6">
+      <div className="min-h-dvh lg:pl-60">
+        <PrototypeStrip />
+        <Sidebar tab={tab} onTab={selectTab} onHow={() => setHowOpen(true)} howOpen={howOpen} />
+        <div className="flex min-h-dvh flex-col">
+        <TopBar tab={tab} />
+        <main className="mx-auto w-full max-w-[1320px] flex-1 px-3.5 pt-5 pb-8 sm:px-6 sm:pt-7 lg:px-8">
           <div role="tabpanel" id="panel-deal" aria-labelledby="tab-deal" hidden={tab !== 'deal'}>
             <DealDesk />
           </div>
@@ -71,12 +58,14 @@ export default function App() {
             {visited.has('ask') && <Ask />}
           </div>
         </main>
-        <footer className="border-t border-slate-200 bg-white">
-          <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-4 text-[12px] text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <footer className="border-t border-slate-200">
+          <div className="mx-auto flex max-w-[1320px] flex-col gap-1 px-3.5 py-5 text-[12px] text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
             <span>Built by Divyansh Maurya</span>
             <span>Prototype. All names, buildings and figures are fictional sample data. Not investment advice.</span>
           </div>
         </footer>
+        </div>
+        <HowItWorks open={howOpen} onClose={closeHow} />
       </div>
       </LeasingProvider>
     </DealProvider>

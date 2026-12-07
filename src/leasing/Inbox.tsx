@@ -40,7 +40,7 @@ export function Inbox({ onOpen }: { onOpen: (id: string) => void }) {
                 onClick={() => onOpen(v.inquiry.id)}
                 className={cx(
                   'block w-full px-4 py-3 text-left transition-colors sm:px-5',
-                  selected ? 'bg-slate-100' : 'hover:bg-slate-50',
+                  selected ? 'bg-ink-50 shadow-[inset_3px_0_0_var(--color-ink-700)]' : 'hover:bg-slate-50',
                   v.archived && 'opacity-60',
                 )}
               >
