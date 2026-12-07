@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useDeal } from '../state/DealState';
 import { Badge, Button, Card, Note, ResultNote, StatusIcon } from '../components/ui';
 import { MiniMarkdown } from '../components/MiniMarkdown';
+import { ApprovalBar } from './ApprovalBar';
 
 export function MemoPanel() {
   const d = useDeal();
@@ -61,6 +62,7 @@ export function MemoPanel() {
       {d.memoError && <Note tone="bad">{d.memoError}</Note>}
       {d.memo && !working && (
         <>
+          <ApprovalBar />
           <div className="mb-3 flex flex-wrap items-center gap-2">
             {d.memo.grounding.ungrounded.length === 0 ? (
               <Badge tone="ok" title="Every number in the draft was found in the metrics passed to the AI.">

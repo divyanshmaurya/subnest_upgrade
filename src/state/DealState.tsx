@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { FieldKey, FieldValue, FinancingInputs, MemoExtraction, RentRollRow } from '../../shared/types';
 import { computeDealMetrics, crossChecks, reviewFlags, type DealMetrics, type ReviewFlags } from '../../shared/deal';
 import { buildMemoInput } from '../../shared/memo';
@@ -8,6 +8,10 @@ import { todayInNewYork } from '../../shared/dates';
 import { MAX_INPUT_CHARS } from '../../shared/aiContract';
 import { askAI, AIUnavailableError } from '../lib/askAI';
 import { SAMPLE_MEMO_TEXT } from '../data/sampleMemo';
+import { useWorkspace } from './Workspace';
+import { FIELD_DEFS } from '../../shared/types';
+import { strField } from '../../shared/deal';
+import { fmtPct } from '../../shared/format';
 
 export interface ResultMeta {
   mode: 'live' | 'fallback';
@@ -56,14 +60,16 @@ const DealContext = createContext<DealContextValue | null>(null);
 export const DEFAULT_FINANCING: FinancingInputs = { ltv: 0.6, rate: 0.0625, amortYears: 30 };
 
 export function DealProvider({ children }: { children: ReactNode }) {
+  const ws = useWorkspace();
+  const { log } = ws;
   const [sourceText, setSourceText] = useState('');
   const [sourceLabel, setSourceLabel] = useState('');
   const [extraction, setExtraction] = useState<MemoExtraction | null>(null);
   const [extractionMeta, setExtractionMeta] = useState<ResultMeta | null>(null);
   const [extractStatus, setExtractStatus] = useState<Status>('idle');
   const [extractError, setExtractError] = useState<string | null>(null);
-  const [financing, setFinancing] = useState<FinancingInputs>(DEFAULT_FINANCING);
-  const [returnsAssumptions, setReturnsAssumptions] = useState<ReturnsAssumptions>(DEFAULT_RETURNS);
+  const [financing, setFinancingRaw] = useState<FinancingInputs>(DEFAULT_FINANCING);
+  const [returnsAssumptions, setReturnsRaw] = useState<ReturnsAssumptions>(DEFAULT_RETURNS);
   const [memo, setMemo] = useState<MemoDraft | null>(null);
   const [memoStatus, setMemoStatus] = useState<Status>('idle');
   const [memoError, setMemoError] = useState<string | null>(null);
@@ -89,6 +95,12 @@ export function DealProvider({ children }: { children: ReactNode }) {
         const res = await askAI({ task: 'extractMemo', input: { text: doc.slice(0, MAX_INPUT_CHARS - 200) } });
         setExtraction(res.data);
         setExtractionMeta({ mode: res.mode, note: res.note });
+        log(
+          'deal',
+          'Extracted offering memo',
+          strField(res.data.fields.propertyName) ?? 'Untitled deal',
+          `${res.data.rentRoll.length} rent roll rows from ${label ?? sourceLabel ?? 'document'} (${res.mode === 'live' ? 'live AI' : 'demo result'})`,
+        );
         setExtractStatus('idle');
       } catch (err) {
         setExtractStatus('error');
@@ -97,12 +109,19 @@ export function DealProvider({ children }: { children: ReactNode }) {
         );
       }
     },
-    [sourceText, setSource],
+    [sourceText, setSource, sourceLabel, log],
   );
 
   const loadSample = useCallback(() => runExtraction(SAMPLE_MEMO_TEXT, 'Sample offering memo (fictional)'), [runExtraction]);
 
+  const exRef = useRef(extraction);
+  exRef.current = extraction;
+  const dealName = () => strField(exRef.current?.fields.propertyName) ?? 'Untitled deal';
+
   const updateField = useCallback((key: FieldKey, value: FieldValue | null) => {
+    const prevVal = exRef.current?.fields[key]?.value;
+    const label = FIELD_DEFS.find((f) => f.key === key)?.label ?? key;
+    log('deal', 'Edited field', dealName(), `${label}: ${prevVal ?? '—'} → ${value ?? '—'}`, { coalesce: true });
     setExtraction((ex) => {
       if (!ex) return ex;
       const prev = ex.fields[key];
@@ -114,9 +133,12 @@ export function DealProvider({ children }: { children: ReactNode }) {
         },
       };
     });
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [log]);
 
   const updateRow = useCallback((id: string, patch: Partial<RentRollRow>) => {
+    const row = exRef.current?.rentRoll.find((r) => r.id === id);
+    log('deal', 'Edited rent roll', dealName(), `Suite ${row?.suite ?? id}: ${Object.keys(patch).join(', ')} changed`, { coalesce: true });
     setExtraction((ex) => {
       if (!ex) return ex;
       return {
@@ -129,7 +151,26 @@ export function DealProvider({ children }: { children: ReactNode }) {
         }),
       };
     });
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [log]);
+
+  const setFinancing = useCallback(
+    (f: FinancingInputs) => {
+      setFinancingRaw(f);
+      log('deal', 'Changed financing', dealName(), `${fmtPct(f.ltv, 0)} LTV, ${fmtPct(f.rate)} rate, ${f.amortYears ? `${f.amortYears}-year amortization` : 'interest-only'}`, { coalesce: true });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [log],
+  );
+
+  const setReturnsAssumptions = useCallback(
+    (a: ReturnsAssumptions) => {
+      setReturnsRaw(a);
+      log('deal', 'Changed returns assumptions', dealName(), `${a.holdYears}-year hold, ${fmtPct(a.renewalProb, 0)} renewal, ${a.downtimeMonths} months downtime`, { coalesce: true });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [log],
+  );
 
   const asOfFallback = useMemo(() => todayInNewYork(), []);
   const metrics = useMemo(
@@ -159,20 +200,26 @@ export function DealProvider({ children }: { children: ReactNode }) {
         grounding: checkNumbersGrounded(res.data.memo, input),
       });
       setMemoStatus('idle');
+      log('memo', 'Drafted investment memo', strField(extraction.fields.propertyName) ?? 'Untitled deal', `${res.mode === 'live' ? 'Live AI' : 'Demo result'}; numbers checked against computed metrics`);
     } catch (err) {
       setMemoStatus('error');
       setMemoError(err instanceof AIUnavailableError ? err.message : 'Could not draft the memo. Try again.');
     }
-  }, [extraction, metrics, review, financing, returns]);
+  }, [extraction, metrics, review, financing, returns, log]);
 
   const memoStale = useMemo(() => {
     if (!memo || !extraction || !metrics || !review) return false;
     return JSON.stringify(buildMemoInput(extraction, metrics, financing, review, returns)) !== memo.inputKey;
   }, [memo, extraction, metrics, review, financing, returns]);
 
-  const setMemoText = useCallback((t: string) => {
-    setMemo((m) => (m ? { ...m, text: t } : m));
-  }, []);
+  const setMemoText = useCallback(
+    (t: string) => {
+      setMemo((m) => (m ? { ...m, text: t } : m));
+      log('memo', 'Edited memo text', dealName(), `${t.length.toLocaleString('en-US')} characters`, { coalesce: true });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [log],
+  );
 
   const value: DealContextValue = {
     sourceText,

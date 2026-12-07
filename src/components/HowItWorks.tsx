@@ -47,12 +47,12 @@ export function HowItWorks({ open, onClose }: { open: boolean; onClose: () => vo
         role="dialog"
         aria-modal="true"
         aria-labelledby="how-title"
-        className="absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col bg-white shadow-[-24px_0_48px_-16px_rgba(12,23,41,0.35)]"
+        className="absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col bg-white shadow-[-24px_0_48px_-16px_rgba(13,32,26,0.35)]"
       >
         <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 pt-6 pb-5">
           <div>
             <Eyebrow>How it works</Eyebrow>
-            <h2 id="how-title" className="mt-1.5 font-serif text-[24px] leading-tight font-semibold text-slate-900">
+            <h2 id="how-title" className="mt-1.5 font-serif text-[24px] leading-tight font-medium text-slate-900">
               Three safeguards
             </h2>
             <p className="mt-1.5 text-[13.5px] leading-relaxed text-slate-600">

@@ -18,8 +18,8 @@
     "sample-pdf": "WRITE_SAMPLE_PDF=1 vitest run tests/pdf.node.test.ts"
   },
   "dependencies": {
-    "@fontsource-variable/ibm-plex-sans": "^5.3.1",
-    "@fontsource-variable/source-serif-4": "^5.3.2",
+    "@fontsource-variable/fraunces": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
     "fflate": "^0.8.3",
     "pdfjs-dist": "^5.7.284",
     "react": "^19.3.1",

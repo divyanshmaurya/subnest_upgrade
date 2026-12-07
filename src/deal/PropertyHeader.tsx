@@ -27,7 +27,7 @@ export function PropertyHeader() {
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 px-4 pt-5 pb-4 sm:px-6">
         <div className="min-w-0">
           <Eyebrow>Offering memorandum</Eyebrow>
-          <h2 id="deal-name" className="mt-1 font-serif text-[25px] leading-tight font-semibold tracking-[-0.01em] text-slate-900 sm:text-[30px]">
+          <h2 id="deal-name" className="mt-1 font-serif text-[26px] leading-tight font-medium tracking-[-0.015em] text-slate-900 sm:text-[30px]">
             {name ?? 'Extracted deal'}
           </h2>
           {facts.length > 0 && (

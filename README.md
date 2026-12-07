@@ -1,17 +1,22 @@
-# SubNest — AI for commercial real estate
+# SubNest — underwriting and leasing software for commercial real estate
 
-A working prototype with three tabs:
+`/` is the product site. `/app` is the workspace for a fictional firm, Harbor Point Capital, with these sections:
+
+- **Pipeline**: the acquisitions funnel (Screening, Underwriting, IC review, LOI, Closed, Passed) as a board or a table. Cap rate and price per SF are computed from each deal's price, NOI and size; open-pipeline and price-weighted cap rate roll up at the top. **Underwrite** on the sample deal opens it in Deal Desk, and **Save to pipeline** in Deal Desk writes back its modeled IRR.
 
 - **Deal Desk**: reads an offering memo (sample, pasted text or PDF). The AI pulls out each figure with the exact quote it came from. TypeScript computes the metrics, checks them against each other, and flags anything for a person to review.
-  - **Overview**: cross-checks, lease expirations, extracted fields and financing (DSCR, cash-on-cash).
+  - **Overview**: cross-checks, lease expirations, extracted fields, financing (DSCR, cash-on-cash) and debt sizing: the largest loan that passes the LTV, DSCR and debt-yield tests, which one binds, and a button to use it.
   - **Rent roll**: a stacking plan (every floor to scale, shaded by when its leases expire) and the editable rent roll.
   - **Returns**: a lease-by-lease, month-by-month hold-period projection with levered and unlevered IRR, equity multiple, cash-on-cash, the highest price that still meets a target IRR, and a price × exit-cap sensitivity grid. The assumptions (market rent, renewal odds, downtime, TI and commissions, exit cap) are labeled as underwriting inputs, not memo figures.
-  - **Investment memo**: a one-page draft written only from the computed figures.
+  - **Investment memo**: a one-page draft written only from the computed figures, with investment committee sign-off: an analyst submits, a principal approves or sends it back with a comment, and any edit after a decision puts it back to draft.
   - **Export to Excel**: summary, extracted fields with their quotes, rent roll, annual cash flow and sensitivity, built in the browser.
 - **Leasing**: an inbox of inquiries for vacant suites. The AI reads each one, code scores and routes it and matches it to suites, and the AI drafts a reply in the inquiry's language for a person to approve.
 - **Ask SubNest**: a chat that answers from the app's data only, through tools that run the same calculators, and lists the rows, inquiries and quotes it used.
+- **Audit trail**: every extraction, edit, memo draft, approval, stage change, export and sign-in, with who and when, filterable and exportable to CSV. Repeated edits of the same thing within 20 seconds fold into one line.
 
-All names, buildings and figures are fictional sample data. This is a prototype, not a product.
+The user menu switches between an analyst and a principal; it stands in for single sign-on. The pipeline, approvals and audit trail are kept in the browser's localStorage, and **Reset workspace** on the Audit trail page restores the sample data. A production deployment would need real sign-in, a database and a server-side audit store.
+
+All names, buildings and figures are fictional sample data.
 
 ## How the AI is kept honest
 
@@ -58,7 +63,8 @@ npm run build
 1. In Vercel, **Add New → Project** and import `divyanshmaurya/subnest_upgrade`. The Vite preset is detected; no settings to change.
 2. Under **Settings → Environment Variables**, add `GEMINI_API_KEY` (Production and Preview). Optional: `GEMINI_MODEL` (default `gemini-3.8-flash`), `ALLOWED_ORIGINS` (comma-separated, for extra domains that may call the API).
 3. Deploy. Under **Settings → Domains**, add `subnest.ai` (and `www.subnest.ai` if wanted) and set the DNS records Vercel shows at the registrar.
-4. Open the site and check that the header badge says **Live AI**. If it says Demo mode, the key is missing or the function failed; the app still works on sample data.
+4. Optional: set `VITE_SALES_EMAIL` to show a **Book a walkthrough** button on the product site (it opens an email). Without it, the site only links to the live demo.
+5. Open `/app` and check that the header badge says **Live AI**. If it says Demo mode, the key is missing or the function failed; the app still works on sample data.
 
 The key is read only by the serverless function in `api/ai.ts`. It is never sent to the browser and is not in the repo.
 
@@ -70,16 +76,17 @@ The key is read only by the serverless function in `api/ai.ts`. It is never sent
 - Protections: POST only, same-origin check, input capped at 24,000 characters, output capped at 4,000 tokens, a per-IP rate limit (20 a minute, in memory, best effort), a 22-second server deadline, and logs that hold only the task name and an error code, never document text.
 - If the API is missing, slow (25 s) or failing, the client shows a bundled or scripted result with the note "Live AI unavailable — showing …".
 
-## 90-second demo script
+## 2-minute demo script
 
-1. **(0:00) Deal Desk.** "This is an offering memo for a 22-story Class B building in Midtown South." Click **Try the sample PDF**. It's read in the browser and the figures appear.
+0. **(0:00) Product site and Pipeline.** Open `/`, then **Open the live demo**. "This is the firm's pipeline: cap rates are computed, not typed." Click **Underwrite** on The Calloway Building.
+1. **(0:10) Deal Desk.** "This is an offering memo for a 22-story Class B building in Midtown South." The figures appear with their quotes (or click **Try the sample PDF** to read the PDF in the browser).
 2. **(0:10)** Hover or tap the cap rate: "Every number shows its formula or the exact quote it came from." Point at the flagged cross-check: "The memo says 95% leased; the rent roll adds up to 92.1%. It's flagged for review, not hidden." Change the asking price or the LTV: everything recomputes.
 3. **(0:25) Rent roll.** "The stacking plan shows the rollover at a glance: the darkest floors expire within two years." Tap a suite for its lease.
 4. **(0:35) Returns.** "A lease-by-lease projection: 11.1% levered IRR on a 5-year hold, and the highest price that still clears 12%." Point at the price × exit-cap grid, then change the exit cap or the hold and watch it move. "The assumptions are labeled as ours, not the seller's."
-5. **(0:45) Investment memo.** **Draft investment memo**, then **Export to Excel**. "The model can only use numbers the code computed, and the workbook carries the source quotes."
+5. **(0:45) Investment memo.** **Draft investment memo**, **Submit to IC**, then switch to Morgan Ellis in the user menu and **Approve**. **Export to Excel** and **Save to pipeline**. "The model can only use numbers the code computed, and the workbook carries the source quotes."
 6. **(0:55) Leasing.** Click **Analyze all**. "Six inquiries: a broker, web leads, a vague one, spam, and one in Spanish." Open the Spanish one: score 100, routed to the broker now, two matching suites, a reply in Spanish with the English translation beside it. Click **Approve & send**: "It only marks it sent. Nothing leaves the app."
 7. **(1:15) Ask SubNest.** Click **Which leases expire before 2029?** and then **What is the 5-year levered IRR at a 7% exit cap?** "It answers only from the app's data and shows the rows, assumptions and formulas it used."
-8. **(1:25)** Open **How it works**: "The AI extracts with quotes, the code does the math, and a person approves."
+8. **(1:25) Audit trail.** "Every step we just took, with who and when, exportable for compliance." Then **How it works**: "The AI extracts with quotes, the code does the math, and a person approves."
 
 If the network is unreliable, switch the badge to **Demo mode** first. Every step above still works.
 
@@ -89,12 +96,12 @@ If the network is unreliable, switch the badge to **Demo mode** first. Every ste
 api/ai.ts            Vercel function (thin adapter)
 server/              AI handler, guards, Gemini client, prompts, Ask tool loop
 shared/              Calculators, returns model, tools, grounding checks, Excel writer, formatting (used by browser and server)
-src/                 React app: tabs, state, components, sample data, PDF reader
+src/                 React app: product site (pages/Landing), workspace pages, tabs, state, components, sample data, PDF reader
 scripts/samplePdf.ts Builds public/sample-offering-memo.pdf (npm run sample-pdf)
 tests/               Vitest tests
 ```
 
-Stack: Vite, React, TypeScript, Tailwind CSS, Vitest, pdf.js. No database, no login.
+Stack: Vite, React, TypeScript, Tailwind CSS (Fraunces and Manrope), Vitest, pdf.js. No database and no real login yet.
 
 ---
 

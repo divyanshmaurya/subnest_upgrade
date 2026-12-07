@@ -3,7 +3,7 @@
 
 import { useState, type ReactNode } from 'react';
 
-const SERIES = '#2e5c8a';
+const SERIES = '#2e604e';
 
 export interface BarRow {
   key: string;
@@ -28,7 +28,7 @@ export function BarList({ rows, max, ariaLabel }: { rows: BarRow[]; max?: number
             onPointerLeave={() => setActive(null)}
             onFocus={() => setActive(r.key)}
             onBlur={() => setActive(null)}
-            className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-blue-200"
+            className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ink-200"
           >
             <div className="mb-1 flex items-baseline justify-between gap-2 text-[13px]">
               <span className="min-w-0 truncate text-slate-700">{r.label}</span>

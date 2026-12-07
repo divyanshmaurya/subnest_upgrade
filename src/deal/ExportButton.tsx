@@ -3,10 +3,12 @@ import { useDeal } from '../state/DealState';
 import { strField } from '../../shared/deal';
 import { todayInNewYork } from '../../shared/dates';
 import { Button } from '../components/ui';
+import { useWorkspace } from '../state/Workspace';
 
 /** Downloads the underwriting as an Excel workbook, built in the browser. */
 export function ExportButton() {
   const d = useDeal();
+  const ws = useWorkspace();
   const [busy, setBusy] = useState(false);
   if (!d.extraction || !d.metrics) return null;
 
@@ -35,6 +37,7 @@ export function ExportButton() {
       a.click();
       a.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+      ws.log('export', 'Exported underwriting', strField(d.extraction.fields.propertyName) ?? 'Untitled deal', `${a.download} (5 sheets)`);
     } finally {
       setBusy(false);
     }

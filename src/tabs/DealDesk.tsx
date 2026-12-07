@@ -1,4 +1,7 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useWorkspace } from '../state/Workspace';
+import { dealFromDesk } from '../../shared/pipeline';
+import { strField } from '../../shared/deal';
 import { useDeal } from '../state/DealState';
 import { SourcePanel } from '../deal/SourcePanel';
 import { PropertyHeader } from '../deal/PropertyHeader';
@@ -7,16 +10,27 @@ import { FieldsTable } from '../deal/FieldsTable';
 import { RentRollTable } from '../deal/RentRollTable';
 import { ExpirationChart } from '../deal/ExpirationChart';
 import { FinancingPanel } from '../deal/FinancingPanel';
+import { DebtSizing } from '../deal/DebtSizing';
 import { MemoPanel } from '../deal/MemoPanel';
 import { ReturnsView } from '../deal/ReturnsPanel';
 import { StackingPlan } from '../deal/StackingPlan';
 import { ExportButton } from '../deal/ExportButton';
-import { Eyebrow, PageHeader, cx } from '../components/ui';
+import { Button, Eyebrow, PageHeader, cx } from '../components/ui';
 import { SAFEGUARDS } from '../components/HowItWorks';
 
 export function DealDesk() {
   const d = useDeal();
+  const ws = useWorkspace();
   const loaded = !!(d.extraction && d.metrics);
+  const seen = useRef(ws.openRequest);
+  // "Underwrite" on the Pipeline's sample deal loads the sample memo here.
+  useEffect(() => {
+    if (ws.openRequest === seen.current) return;
+    seen.current = ws.openRequest;
+    if (d.extractStatus === 'working') return;
+    const name = d.extraction ? strField(d.extraction.fields.propertyName) : null;
+    if (!d.extraction || !/calloway/i.test(name ?? '')) void d.loadSample();
+  }, [ws.openRequest, d]);
   return (
     <div className="space-y-4 sm:space-y-5">
       <PageHeader
@@ -84,7 +98,7 @@ function DealViews() {
                 onKeyDown={(e) => onKey(e, i)}
                 className={cx(
                   'shrink-0 border-b-2 px-3 pt-1 pb-2.5 text-[13.5px] font-medium whitespace-nowrap transition-colors first:pl-0.5',
-                  active ? 'border-ink-800 text-slate-900' : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800',
+                  active ? 'border-brass-500 text-slate-900' : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800',
                 )}
               >
                 {v.label}
@@ -92,7 +106,8 @@ function DealViews() {
             );
           })}
         </div>
-        <div className="pb-2">
+        <div className="flex items-center gap-2 pb-2">
+          <SaveToPipeline />
           <ExportButton />
         </div>
       </div>
@@ -105,7 +120,10 @@ function DealViews() {
             </div>
             <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
               <FieldsTable />
-              <FinancingPanel />
+              <div className="min-w-0 space-y-4 sm:space-y-5">
+                <FinancingPanel />
+                <DebtSizing />
+              </div>
             </div>
           </>
         )}
@@ -122,10 +140,36 @@ function DealViews() {
   );
 }
 
+/** Adds or refreshes this deal in the pipeline with its modeled IRR. */
+function SaveToPipeline() {
+  const d = useDeal();
+  const ws = useWorkspace();
+  const [saved, setSaved] = useState(false);
+  if (!d.extraction || !d.metrics) return null;
+  const save = () => {
+    if (!d.extraction || !d.metrics) return;
+    const deal = dealFromDesk(d.extraction, d.metrics, d.returns, {
+      owner: ws.user.name,
+      now: new Date().toISOString(),
+      sampleMemo: /sample/i.test(d.sourceLabel),
+    });
+    const existed = ws.deals.some((x) => x.id === deal.id);
+    ws.saveDeal(deal);
+    ws.log('pipeline', existed ? 'Updated pipeline deal' : 'Added to pipeline', deal.name, deal.leveredIrr != null ? `Levered IRR ${(deal.leveredIrr * 100).toFixed(1)}% over ${deal.holdYears} years` : 'No returns yet');
+    setSaved(true);
+    window.setTimeout(() => setSaved(false), 1800);
+  };
+  return (
+    <Button size="sm" onClick={save} title="Save the price, NOI, size, occupancy and modeled IRR to the deal pipeline">
+      {saved ? 'Saved to pipeline' : 'Save to pipeline'}
+    </Button>
+  );
+}
+
 /** Shown before a memo is loaded: what the sample is and how the figures are kept honest. */
 function Safeguards() {
   return (
-    <aside className="rounded-xl bg-ink-900 px-5 py-5 text-white shadow-[0_1px_2px_rgba(12,23,41,0.2)] sm:px-6 sm:py-6">
+    <aside className="rounded-xl bg-ink-900 px-5 py-5 text-white shadow-[0_1px_2px_rgba(13,32,26,0.2)] sm:px-6 sm:py-6">
       <Eyebrow className="text-brass-300">How the figures are kept honest</Eyebrow>
       <p className="mt-2 text-[13.5px] leading-relaxed text-ink-100">
         The sample is a fictional 22-story Midtown South office building with 14 tenants and one figure that doesn’t reconcile.
