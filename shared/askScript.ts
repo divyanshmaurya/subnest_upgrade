@@ -108,6 +108,28 @@ export const SUGGESTED_QUESTIONS: SuggestedQuestion[] = [
     },
   },
   {
+    id: 'irr5',
+    question: 'What is the 5-year levered IRR at a 7% exit cap?',
+    match: /\birr\b.*\b7(\.0+)?\s*%?\s*(exit|cap)|\bexit\s*cap\b.*\b7(\.0+)?\s*%.*\birr\b/i,
+    calls: [{ name: 'projectReturns', args: { holdYears: 5, exitCap: 0.07 } }],
+    write: ([r]) => {
+      if (err(r)) return { answer: err(r)?.startsWith('No offering memo') ? NEEDS_MEMO : `The app could not compute this: ${err(r)}.`, answered: false };
+      const x = r as Obj;
+      return {
+        answer: [
+          `Buying at ${x.price} and selling after 5 years at a 7% exit cap, the levered IRR is **${x.leveredIrr}** (unlevered ${x.unleveredIrr}), with a ${x.equityMultiple} equity multiple on ${x.equity} of equity.`,
+          '',
+          `- Exit value: ${x.exitValue}, on year-6 NOI of ${x.exitNoi}.`,
+          `- Average cash-on-cash before the sale: ${x.averageCashOnCash}.`,
+          `- Highest price for a ${x.targetLeveredIrr} levered IRR: ${x.maxPriceForTarget}.`,
+          '',
+          `Assumptions: ${x.assumptions}. These are underwriting inputs set in Deal Desk, not figures from the memo.`,
+        ].join('\n'),
+        answered: true,
+      };
+    },
+  },
+  {
     id: 'dscr65',
     question: 'What is the DSCR at 65% LTV and a 6.75% rate?',
     match: /\bdscr\b.*\b65\s*%?.*\b6\.75\s*%?/i,

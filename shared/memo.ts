@@ -3,7 +3,8 @@
 
 import { FIELD_DEFS, type FinancingInputs, type MemoExtraction } from './types.js';
 import { metricLines, strField, numField, type DealMetrics, type ReviewFlags } from './deal.js';
-import { fmtDate, fmtMoney, fmtPct, fmtPctPoints, fmtSf } from './format.js';
+import { fmtDate, fmtMoney, fmtPct, fmtPctPoints, fmtPsf, fmtRatio, fmtSf } from './format.js';
+import type { ReturnsAnalysis } from './returns.js';
 
 export interface MemoInput {
   property: Record<string, string>;
@@ -13,10 +14,26 @@ export interface MemoInput {
   concentration: { topTenant: string; topThreeShare: string };
   financing: { assumptions: string; loan: string; debtService: string; dscr: string; cashOnCash: string } | null;
   capRateSensitivity: string[];
+  /** Hold-period returns on the underwriting assumptions set in the app (not memo figures). */
+  returns: {
+    assumptions: string;
+    leveredIrr: string;
+    unleveredIrr: string;
+    equityMultiple: string;
+    exitValue: string;
+    maxPriceForTarget: string;
+  } | null;
   flags: string[];
 }
 
-export function buildMemoInput(ex: MemoExtraction, m: DealMetrics, fin: FinancingInputs, review: ReviewFlags): MemoInput {
+export function buildMemoInput(
+  ex: MemoExtraction,
+  m: DealMetrics,
+  fin: FinancingInputs,
+  review: ReviewFlags,
+  returns?: ReturnsAnalysis | { error: string } | null,
+): MemoInput {
+  const ra = returns && !('error' in returns) ? returns : null;
   const lines = metricLines(m, fin);
   const get = (k: string) => lines.find((l) => l.key === k)?.display ?? '—';
   const f = ex.fields;
@@ -88,6 +105,19 @@ export function buildMemoInput(ex: MemoExtraction, m: DealMetrics, fin: Financin
     capRateSensitivity: m.sensitivity.map(
       (s) => `${s.delta === 0 ? 'At asking' : `${s.delta > 0 ? '+' : '−'}${Math.abs(s.delta * 100).toFixed(0)}% price`} (${fmtMoney(s.price)}): ${fmtPct(s.capRate)}`,
     ),
+    returns: ra
+      ? {
+          assumptions: `${ra.ops.assumptions.holdYears}-year hold, ${fmtPct(ra.ops.assumptions.exitCap)} exit cap, market rent ${fmtPsf(ra.ops.assumptions.marketRentPsf)}/SF growing ${fmtPct(ra.ops.assumptions.marketRentGrowth, 1)} a year, ${fmtPct(ra.ops.assumptions.renewalProb, 0)} renewal probability, ${ra.ops.assumptions.downtimeMonths} months downtime`,
+          leveredIrr: fmtPct(ra.base.leveredIrr, 1),
+          unleveredIrr: fmtPct(ra.base.unleveredIrr, 1),
+          equityMultiple: fmtRatio(ra.base.equityMultiple),
+          exitValue: fmtMoney(ra.base.exitValue),
+          maxPriceForTarget:
+            ra.maxPrice == null
+              ? `no price from 30% to 200% of asking reaches a ${fmtPct(ra.ops.assumptions.targetLeveredIrr, 1)} levered IRR`
+              : `${fmtMoney(ra.maxPrice)} for a ${fmtPct(ra.ops.assumptions.targetLeveredIrr, 1)} levered IRR`,
+        }
+      : null,
     flags,
   };
 }
@@ -124,6 +154,13 @@ export function templateMemo(i: MemoInput): string {
     out.push('');
     out.push('## Cap rate at different prices');
     for (const s of i.capRateSensitivity) out.push(`- ${s}`);
+  }
+  if (i.returns) {
+    out.push('');
+    out.push('## Returns (underwriting assumptions, not memo figures)');
+    out.push(`- ${i.returns.assumptions}.`);
+    out.push(`- Levered IRR ${i.returns.leveredIrr}; unlevered IRR ${i.returns.unleveredIrr}; equity multiple ${i.returns.equityMultiple}; exit value ${i.returns.exitValue}.`);
+    out.push(`- Highest price: ${i.returns.maxPriceForTarget}.`);
   }
   out.push('');
   out.push('## Items needing review');

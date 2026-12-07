@@ -4,6 +4,7 @@
 import { MAX_INPUT_CHARS } from '../../shared/aiContract';
 import type { AskData, AskInput, AskTurn } from '../../shared/askTools';
 import type { FinancingInputs, InquiryExtraction, MemoExtraction, Sourced } from '../../shared/types';
+import type { ReturnsAssumptions } from '../../shared/returns';
 import type { InquiryView } from '../state/LeasingState';
 import { BUILDINGS, SUITES } from '../data/portfolio';
 
@@ -19,13 +20,13 @@ function slimExtraction(ex: InquiryExtraction): InquiryExtraction {
 export function buildAskInput(
   question: string,
   history: AskTurn[],
-  deal: { extraction: MemoExtraction; financing: FinancingInputs } | null,
+  deal: { extraction: MemoExtraction; financing: FinancingInputs; returns?: ReturnsAssumptions } | null,
   views: InquiryView[],
   today: string,
 ): { input: AskInput; trimmed: boolean } {
   const data: AskData = {
     today,
-    deal: deal ? { extraction: deal.extraction, financing: deal.financing } : null,
+    deal: deal ? { extraction: deal.extraction, financing: deal.financing, returns: deal.returns } : null,
     buildings: BUILDINGS,
     suites: SUITES,
     inquiries: views.map((v) => ({

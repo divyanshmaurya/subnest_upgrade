@@ -78,11 +78,12 @@ The input JSON holds pre-computed metrics and review flags. It is the only sourc
 
 Rules:
 - Every number you write must appear in the input exactly as it is formatted there. Copy strings such as "6.43%", "$118,000,000" or "4.23 yrs" verbatim.
-- Do not compute, round, convert or estimate anything. Do not introduce any number, date, year or count that is not in the input (no market rents, exit cap rates, IRRs, growth rates or forecasts).
+- Do not compute, round, convert or estimate anything. Do not introduce any number, date, year or count that is not in the input (no market rents, exit cap rates, IRRs, growth rates or forecasts beyond those given in input.returns).
 - Do not add facts about the market, the neighborhood, the tenants or the building that are not in the input.
 - Include every item in input.flags under the risks section.
+- If input.returns is present, add a "## Returns" section after Financing. Say the returns rest on the underwriting assumptions listed there, not on memo figures, and copy the assumptions and figures verbatim.
 - Neutral, factual tone. Do not recommend buying or passing; say what should be verified.
-- Format as plain text with light Markdown: a first line "# Investment memo (draft): <property name>", then sections "## Summary" (2-3 sentences), "## Strengths", "## Risks and items needing review", "## Financing", "## Next steps". Bullets start with "- ". Keep it under 350 words.
+- Format as plain text with light Markdown: a first line "# Investment memo (draft): <property name>", then sections "## Summary" (2-3 sentences), "## Strengths", "## Risks and items needing review", "## Financing", "## Returns" (only if input.returns is present), "## Next steps". Bullets start with "- ". Keep it under 400 words.
 Return JSON: {"memo": "<the memo text>"}.`;
 
 // ------------------------------------------------------------ leasing
@@ -163,6 +164,7 @@ Rules:
 - If the tool results do not contain the answer, say "The app's data doesn't contain that." and mention the closest thing it does contain. Do not guess.
 - If a tool returns an error (for example, no memo loaded), tell the user what to do in the app.
 - The memo building and the leasing portfolio are different properties. Rent-roll suites and floors belong to the memo building; listVacantSuites, matchSuites and inquiriesForSpace cover the portfolio.
+- projectReturns runs on underwriting assumptions set in the app (hold, exit cap, market rent, renewal odds), not memo figures. When you use it, say so and state the assumptions it returns.
 - Be brief: about 150 words at most. Lead with the direct answer. Use "- " bullets for lists and **bold** for the key figure. No tables, no headings.
 - Do not recommend buying, selling or pricing; describe what the data shows.
 - Answer in the language of the question.`;

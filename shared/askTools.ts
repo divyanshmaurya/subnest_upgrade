@@ -27,6 +27,7 @@ import {
   type SuiteMatch,
 } from './leasing.js';
 import { toIsoDate, toNumber } from './normalize.js';
+import { analyzeReturns, DEFAULT_RETURNS, type ReturnsAssumptions } from './returns.js';
 import type {
   Building,
   DealFields,
@@ -52,7 +53,7 @@ export interface AskInquiry {
 
 export interface AskData {
   today: string;
-  deal: { extraction: MemoExtraction; financing: FinancingInputs } | null;
+  deal: { extraction: MemoExtraction; financing: FinancingInputs; returns?: ReturnsAssumptions } | null;
   buildings: Building[];
   suites: Suite[];
   inquiries: AskInquiry[];
@@ -447,6 +448,93 @@ const TOOLS: Record<string, { decl: ToolDeclaration; run: Runner }> = {
           quoteSource(f, 'statedNoi'),
           args.price == null ? quoteSource(f, 'askingPrice') : null,
           formulaSource('financingAtTerms', `Financing at ${terms}`, `Debt service on ${fmtMoney(r.loan)}; DSCR = ${fmtMoney(noi)} ÷ ${fmtMoney(r.debtService)} = ${fmtRatio(r.dscr)}`),
+        ]),
+      };
+    },
+  },
+
+  projectReturns: {
+    decl: {
+      name: 'projectReturns',
+      description:
+        'Hold-period returns for the memo building: levered and unlevered IRR, equity multiple, average cash-on-cash, exit value, a year-by-year cash flow, and the highest price that still earns a target levered IRR. Projected lease by lease from the rent roll. Defaults: the assumptions and loan terms set in Deal Desk (Returns view). Pass only what the question changes.',
+      parameters: {
+        type: 'object',
+        properties: {
+          holdYears: { type: 'number', description: 'Hold period in years, 1-15' },
+          exitCap: { type: 'number', description: 'Exit cap rate, e.g. 0.07 for 7%' },
+          price: { type: 'number', description: 'Purchase price in dollars' },
+          marketRentPsf: { type: 'number', description: 'Market rent, $ per SF per year' },
+          marketRentGrowth: { type: 'number', description: 'Annual market rent growth, e.g. 0.03' },
+          renewalProb: { type: 'number', description: 'Renewal probability, e.g. 0.65' },
+          downtimeMonths: { type: 'number', description: 'Months a suite sits empty before a new tenant pays' },
+          targetLeveredIrr: { type: 'number', description: 'Target levered IRR for the maximum-price answer, e.g. 0.15' },
+          ltv: { type: 'number', description: 'Loan-to-value, e.g. 0.65' },
+          rate: { type: 'number', description: 'Loan interest rate, e.g. 0.0675' },
+        },
+      },
+    },
+    run: (args, data) => {
+      if (!data.deal) return { result: NO_DEAL, sources: [] };
+      const ex = data.deal.extraction;
+      const f = ex.fields;
+      const base: ReturnsAssumptions = { ...DEFAULT_RETURNS, ...(data.deal.returns ?? {}) };
+      const a: ReturnsAssumptions = { ...base };
+      const hold = num(args, 'holdYears');
+      if (hold != null) a.holdYears = Math.min(Math.max(Math.round(hold), 1), 15);
+      for (const k of ['exitCap', 'marketRentGrowth', 'renewalProb', 'targetLeveredIrr'] as const) {
+        const v = ratio(args, k);
+        if (v != null) a[k] = v;
+      }
+      const mr = num(args, 'marketRentPsf');
+      if (mr != null && mr > 0) a.marketRentPsf = mr;
+      const dt = num(args, 'downtimeMonths');
+      if (dt != null && dt >= 0) a.downtimeMonths = dt;
+      const fin = { ...data.deal.financing };
+      const ltv = ratio(args, 'ltv');
+      const rate = ratio(args, 'rate');
+      if (ltv != null) fin.ltv = Math.min(Math.max(ltv, 0), 0.95);
+      if (rate != null) fin.rate = rate;
+      const asOf = computeDealMetrics(ex, fin, data.today).asOf;
+      const res = analyzeReturns(ex, asOf, fin, a, num(args, 'price') ?? undefined);
+      if ('error' in res) return { result: { error: res.error }, sources: [] };
+      const r = res.base;
+      const ra = res.ops.assumptions;
+      const h = ra.holdYears;
+      const assumptions = [
+        `${h}-year hold`,
+        `${fmtPct(ra.exitCap)} exit cap${ra.exitCapDerived ? ' (going-in + 25 bps)' : ''}`,
+        `market rent ${fmtPsf(ra.marketRentPsf)}/SF${ra.marketRentDerived ? ' (rent roll average)' : ''} growing ${fmtPct(ra.marketRentGrowth, 1)} a year`,
+        `${fmtPct(ra.renewalProb, 0)} renewal probability`,
+        `${ra.downtimeMonths} months downtime`,
+        `${fmtPct(fin.ltv, 0)} LTV at ${fmtPct(fin.rate)}`,
+      ].join(', ');
+      return {
+        result: {
+          assumptions,
+          price: fmtMoney(r.price),
+          equity: fmtMoney(r.equity),
+          leveredIrr: fmtPct(r.leveredIrr, 1),
+          unleveredIrr: fmtPct(r.unleveredIrr, 1),
+          equityMultiple: fmtRatio(r.equityMultiple),
+          averageCashOnCash: fmtPct(r.avgCashOnCash, 1),
+          exitValue: fmtMoney(r.exitValue),
+          exitNoi: fmtMoney(r.exitNoi),
+          profit: fmtMoney(r.profit),
+          targetLeveredIrr: fmtPct(ra.targetLeveredIrr, 1),
+          maxPriceForTarget: res.maxPrice == null ? 'not reachable at any price from 30% to 200% of asking' : fmtMoney(res.maxPrice),
+          years: res.ops.years.slice(0, h).map((y, i) => ({
+            year: y.year,
+            period: y.period,
+            noi: fmtMoney(y.noi),
+            leasingCosts: fmtMoney(y.leasingCosts),
+            cashFlowAfterDebt: fmtMoney(r.years[i].leveredCashFlow),
+          })),
+        },
+        sources: compact([
+          args.price == null ? quoteSource(f, 'askingPrice') : null,
+          quoteSource(f, 'operatingExpenses'),
+          formulaSource('projectReturns', `Returns, ${h}-year hold`, `Lease-by-lease projection from ${ex.rentRoll.length} rent-roll rows: ${assumptions}. Levered IRR ${fmtPct(r.leveredIrr, 1)}, unlevered ${fmtPct(r.unleveredIrr, 1)}.`),
         ]),
       };
     },

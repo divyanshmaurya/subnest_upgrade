@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import type { FieldKey, FieldValue, FinancingInputs, MemoExtraction, RentRollRow } from '../../shared/types';
 import { computeDealMetrics, crossChecks, reviewFlags, type DealMetrics, type ReviewFlags } from '../../shared/deal';
 import { buildMemoInput } from '../../shared/memo';
+import { analyzeReturns, DEFAULT_RETURNS, type ReturnsAnalysis, type ReturnsAssumptions } from '../../shared/returns';
 import { checkNumbersGrounded, type GroundingResult } from '../../shared/grounding';
 import { todayInNewYork } from '../../shared/dates';
 import { MAX_INPUT_CHARS } from '../../shared/aiContract';
@@ -38,6 +39,9 @@ interface DealContextValue {
   financing: FinancingInputs;
   setFinancing: (f: FinancingInputs) => void;
   metrics: DealMetrics | null;
+  returnsAssumptions: ReturnsAssumptions;
+  setReturnsAssumptions: (a: ReturnsAssumptions) => void;
+  returns: ReturnsAnalysis | { error: string } | null;
   review: ReviewFlags | null;
   memo: MemoDraft | null;
   memoStatus: Status;
@@ -59,6 +63,7 @@ export function DealProvider({ children }: { children: ReactNode }) {
   const [extractStatus, setExtractStatus] = useState<Status>('idle');
   const [extractError, setExtractError] = useState<string | null>(null);
   const [financing, setFinancing] = useState<FinancingInputs>(DEFAULT_FINANCING);
+  const [returnsAssumptions, setReturnsAssumptions] = useState<ReturnsAssumptions>(DEFAULT_RETURNS);
   const [memo, setMemo] = useState<MemoDraft | null>(null);
   const [memoStatus, setMemoStatus] = useState<Status>('idle');
   const [memoError, setMemoError] = useState<string | null>(null);
@@ -131,6 +136,10 @@ export function DealProvider({ children }: { children: ReactNode }) {
     () => (extraction ? computeDealMetrics(extraction, financing, asOfFallback) : null),
     [extraction, financing, asOfFallback],
   );
+  const returns = useMemo(
+    () => (extraction && metrics ? analyzeReturns(extraction, metrics.asOf, financing, returnsAssumptions) : null),
+    [extraction, metrics, financing, returnsAssumptions],
+  );
   const review = useMemo(
     () => (extraction ? reviewFlags(extraction, metrics?.checks ?? crossChecks(extraction), sourceText) : null),
     [extraction, metrics, sourceText],
@@ -138,7 +147,7 @@ export function DealProvider({ children }: { children: ReactNode }) {
 
   const draftMemo = useCallback(async () => {
     if (!extraction || !metrics || !review) return;
-    const input = buildMemoInput(extraction, metrics, financing, review);
+    const input = buildMemoInput(extraction, metrics, financing, review, returns);
     setMemoStatus('working');
     setMemoError(null);
     try {
@@ -154,12 +163,12 @@ export function DealProvider({ children }: { children: ReactNode }) {
       setMemoStatus('error');
       setMemoError(err instanceof AIUnavailableError ? err.message : 'Could not draft the memo. Try again.');
     }
-  }, [extraction, metrics, review, financing]);
+  }, [extraction, metrics, review, financing, returns]);
 
   const memoStale = useMemo(() => {
     if (!memo || !extraction || !metrics || !review) return false;
-    return JSON.stringify(buildMemoInput(extraction, metrics, financing, review)) !== memo.inputKey;
-  }, [memo, extraction, metrics, review, financing]);
+    return JSON.stringify(buildMemoInput(extraction, metrics, financing, review, returns)) !== memo.inputKey;
+  }, [memo, extraction, metrics, review, financing, returns]);
 
   const setMemoText = useCallback((t: string) => {
     setMemo((m) => (m ? { ...m, text: t } : m));
@@ -181,6 +190,9 @@ export function DealProvider({ children }: { children: ReactNode }) {
     financing,
     setFinancing,
     metrics,
+    returnsAssumptions,
+    setReturnsAssumptions,
+    returns,
     review,
     memo,
     memoStatus,

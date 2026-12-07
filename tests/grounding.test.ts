@@ -3,6 +3,7 @@ import { checkNumbersGrounded, extractNumbers, quoteAppearsIn } from '../shared/
 import { SAMPLE_EXTRACTION } from '../src/data/sampleExtraction.js';
 import { SAMPLE_MEMO_TEXT } from '../src/data/sampleMemo.js';
 import { buildMemoInput, templateMemo } from '../shared/memo.js';
+import { analyzeReturns, DEFAULT_RETURNS } from '../shared/returns.js';
 import { computeDealMetrics, crossChecks, reviewFlags } from '../shared/deal.js';
 
 describe('quoteAppearsIn', () => {
@@ -61,5 +62,16 @@ describe('checkNumbersGrounded', () => {
     expect(checkNumbersGrounded(memo, input).ungrounded).toEqual([]);
     expect(memo).toContain('6.43%');
     expect(memo).toContain('Stated occupancy vs. rent roll');
+  });
+
+  it('the template memo with returns stays grounded', () => {
+    const fin = { ltv: 0.6, rate: 0.0625, amortYears: 30 };
+    const m = computeDealMetrics(SAMPLE_EXTRACTION, fin, '2026-12-06');
+    const review = reviewFlags(SAMPLE_EXTRACTION, crossChecks(SAMPLE_EXTRACTION), SAMPLE_MEMO_TEXT);
+    const input = buildMemoInput(SAMPLE_EXTRACTION, m, fin, review, analyzeReturns(SAMPLE_EXTRACTION, m.asOf, fin, DEFAULT_RETURNS));
+    const memo = templateMemo(input);
+    expect(memo).toContain('## Returns');
+    expect(memo).toContain(input.returns!.leveredIrr);
+    expect(checkNumbersGrounded(memo, input).ungrounded).toEqual([]);
   });
 });

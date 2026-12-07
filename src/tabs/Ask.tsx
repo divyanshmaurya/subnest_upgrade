@@ -191,7 +191,7 @@ export function Ask() {
     const { input, trimmed } = buildAskInput(
       q,
       history,
-      deal.extraction ? { extraction: deal.extraction, financing: deal.financing } : null,
+      deal.extraction ? { extraction: deal.extraction, financing: deal.financing, returns: deal.returnsAssumptions } : null,
       l.views,
       l.today,
     );
