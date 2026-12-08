@@ -37,7 +37,7 @@ CREATE TABLE owners (
   id          text PRIMARY KEY,
   name        text NOT NULL,
   owner_type  text NOT NULL CHECK (owner_type IN
-    ('private', 'reit', 'institutional', 'family_office', 'lender_reo', 'estate', 'fund_end_of_life'))
+    ('private', 'reit', 'institutional', 'family_office', 'lender_reo', 'estate', 'fund_end_of_life', 'unclassified'))
 );
 
 CREATE TABLE brokers (
@@ -50,25 +50,57 @@ CREATE TABLE brokers (
 CREATE TABLE properties (
   id              text PRIMARY KEY,
   market_id       text NOT NULL REFERENCES markets(id),
-  submarket_id    text NOT NULL REFERENCES submarkets(id),
+  -- Public records: nearest submarket, approximate. Null when none is near.
+  submarket_id    text REFERENCES submarkets(id),
+  -- 'public_record' rows are stored as published; 'sample' rows are the fictional feed.
+  record_kind     text NOT NULL DEFAULT 'sample' CHECK (record_kind IN ('public_record', 'sample')),
+  parcel_id       text,                       -- NYC: 10-digit BBL
+  parcel_scheme   text CHECK (parcel_scheme IN ('nyc_bbl')),
   address         text NOT NULL,
   building_name   text,
   lat             double precision NOT NULL,
   lng             double precision NOT NULL,
   asset_class     text NOT NULL CHECK (asset_class IN
-    ('office', 'retail', 'multifamily', 'mixed_use', 'hotel', 'industrial', 'development')),
-  building_class  text CHECK (building_class IN ('A', 'B', 'C')),
-  year_built      integer,
+    ('office', 'retail', 'multifamily', 'mixed_use', 'hotel', 'industrial', 'development', 'other')),
+  asset_subtype   text,                       -- e.g. 'loft'
+  building_class  text CHECK (building_class IN ('A', 'B', 'C')),   -- never set for public records
+  city_building_class text,                   -- PLUTO bldgclass, as published
+  year_built      integer,                    -- null = unknown (the city's 0)
   year_renovated  integer,
+  year_altered    integer,
   floors          integer,
-  gross_area      numeric NOT NULL CHECK (gross_area > 0),   -- in markets.area_unit
-  lot_area        numeric NOT NULL CHECK (lot_area > 0),
-  zoning          text NOT NULL,
-  built_far       numeric NOT NULL,
-  allowed_far     numeric NOT NULL,
-  owner_id        text NOT NULL REFERENCES owners(id),
+  -- Gross floor area (city record). Never overwritten by a rentable figure.
+  gross_area      numeric CHECK (gross_area > 0),
+  rentable_area   numeric,
+  rentable_area_source text,                  -- e.g. 'SEC ABS-EE 2026-09', 'entered by user'
+  lot_area        numeric CHECK (lot_area > 0),
+  office_area     numeric,
+  retail_area     numeric,
+  res_area        numeric,
+  units_res       integer,
+  units_total     integer,
+  lot_frontage    numeric,
+  lot_depth       numeric,
+  bldg_frontage   numeric,
+  bldg_depth      numeric,
+  lot_type        text,
+  landmark        text,
+  historic_district text,
+  special_district text,
+  zoning          text,
+  built_far       numeric,
+  allowed_far     numeric,
+  resid_far       numeric,
+  comm_far        numeric,
+  facil_far       numeric,
+  assessed_total  numeric,
+  owner_name_recorded text,                   -- as recorded; never a mailing address
+  owner_id        text REFERENCES owners(id),
   source_id       text NOT NULL REFERENCES sources(id),
-  updated_at      date NOT NULL
+  updated_at      date NOT NULL,
+  fetched_at      timestamptz,
+  -- Sample rows keep their old guarantees; public records may lack what the publisher lacks.
+  CHECK (record_kind = 'public_record' OR (submarket_id IS NOT NULL AND gross_area IS NOT NULL AND lot_area IS NOT NULL AND zoning IS NOT NULL AND built_far IS NOT NULL AND allowed_far IS NOT NULL AND owner_id IS NOT NULL))
 );
 
 CREATE TABLE listings (
@@ -168,3 +200,195 @@ FROM listings l
 JOIN properties p ON p.id = l.property_id
 JOIN submarkets s ON s.id = p.submarket_id
 JOIN owners o ON o.id = p.owner_id;
+
+-- ---------------------------------------------------------------- Public records
+-- Stored as published. Every row carries its source and when SubNest fetched it; the period a
+-- row describes (report year, reporting period, good-through date) is kept beside it.
+
+CREATE TABLE recorded_documents (
+  id            text PRIMARY KEY,              -- the city's document id (ACRIS)
+  property_id   text REFERENCES properties(id),
+  parcel_id     text NOT NULL,
+  doc_type      text NOT NULL,
+  doc_class     text NOT NULL CHECK (doc_class IN ('deed', 'mortgage', 'assignment', 'satisfaction', 'other')),
+  document_date date,
+  recorded_on   date,
+  amount        numeric,
+  party1        text[] NOT NULL DEFAULT '{}',
+  party2        text[] NOT NULL DEFAULT '{}',
+  good_through  date,
+  source_id     text NOT NULL REFERENCES sources(id),
+  fetched_at    timestamptz NOT NULL
+);
+
+CREATE TABLE building_reports (
+  property_id   text NOT NULL REFERENCES properties(id),
+  report_year   integer NOT NULL,
+  occupancy     numeric,                       -- percent of floor area, self-reported
+  reported_gfa  numeric,
+  largest_use   text,
+  energy_star   integer,
+  site_eui      numeric,
+  emissions     numeric,
+  source_id     text NOT NULL REFERENCES sources(id),
+  fetched_at    timestamptz NOT NULL,
+  PRIMARY KEY (property_id, report_year)
+);
+
+CREATE TABLE storefronts (
+  property_id   text PRIMARY KEY REFERENCES properties(id),
+  reporting_year integer NOT NULL,
+  storefronts   integer NOT NULL,
+  vacant        integer NOT NULL,
+  activities    text[] NOT NULL DEFAULT '{}',
+  soonest_lease_expiration date,
+  source_id     text NOT NULL REFERENCES sources(id),
+  fetched_at    timestamptz NOT NULL
+);
+
+CREATE TABLE lien_notices (
+  parcel_id     text NOT NULL,
+  property_id   text REFERENCES properties(id),
+  list_month    date NOT NULL,
+  cycle         text NOT NULL,
+  building_class text,
+  water_debt_only boolean NOT NULL,
+  source_id     text NOT NULL REFERENCES sources(id),
+  fetched_at    timestamptz NOT NULL
+);
+
+CREATE TABLE property_charges (
+  property_id   text PRIMARY KEY REFERENCES properties(id),
+  past_due      numeric NOT NULL,
+  extract_date  date,
+  payment_plan  boolean NOT NULL,
+  source_id     text NOT NULL REFERENCES sources(id),
+  fetched_at    timestamptz NOT NULL
+);
+
+CREATE TABLE recorded_sales (
+  parcel_id     text NOT NULL,
+  property_id   text REFERENCES properties(id),
+  address       text NOT NULL,
+  sale_date     date NOT NULL,
+  price         numeric NOT NULL CHECK (price > 0),
+  gross_area    numeric,
+  building_class text,
+  acris_document_id text,                      -- the same sale in ACRIS, when matched
+  source_id     text NOT NULL REFERENCES sources(id),
+  fetched_at    timestamptz NOT NULL
+);
+
+CREATE TABLE housing_jobs (
+  job           text PRIMARY KEY,
+  parcel_id     text NOT NULL,
+  property_id   text REFERENCES properties(id),
+  job_type      text NOT NULL,
+  status        text NOT NULL,
+  occ_initial   text,
+  occ_proposed  text,
+  units_initial integer,
+  units_proposed integer,
+  filed_on      date,
+  completed_on  date,
+  source_id     text NOT NULL REFERENCES sources(id),
+  fetched_at    timestamptz NOT NULL
+);
+
+CREATE TABLE job_filings (
+  job           text NOT NULL,
+  parcel_id     text NOT NULL,
+  property_id   text REFERENCES properties(id),
+  system        text NOT NULL CHECK (system IN ('dob_now', 'bis')),
+  job_type      text NOT NULL,
+  status        text,
+  filed_on      date,
+  description   text,
+  proposed_use  text,
+  is_conversion boolean NOT NULL,
+  source_id     text NOT NULL REFERENCES sources(id),
+  fetched_at    timestamptz NOT NULL,
+  PRIMARY KEY (job, system)
+);
+
+CREATE TABLE facade_filings (
+  property_id   text PRIMARY KEY REFERENCES properties(id),
+  cycle         text,
+  filed_on      date,
+  status        text NOT NULL,                 -- Safe, SWARMP or Unsafe, as filed
+  source_id     text NOT NULL REFERENCES sources(id),
+  fetched_at    timestamptz NOT NULL
+);
+
+CREATE TABLE code_violations (
+  property_id   text PRIMARY KEY REFERENCES properties(id),
+  open_count    integer NOT NULL,
+  open_most_serious integer NOT NULL,
+  balance_due   numeric NOT NULL,
+  latest_on     date,
+  source_id     text NOT NULL REFERENCES sources(id),
+  fetched_at    timestamptz NOT NULL
+);
+
+-- Loans in public CMBS trusts (SEC Form ABS-EE, Exhibit 102). One loan is often split across
+-- trusts; each piece is a row.
+CREATE TABLE securitized_loans (
+  id            text PRIMARY KEY,              -- trust CIK + asset number
+  trust         text NOT NULL,
+  loan_number   text NOT NULL,
+  filing_url    text NOT NULL,
+  balance       numeric,
+  original_amount numeric,
+  rate          numeric,
+  maturity_date date,
+  payment_status text,
+  servicer      text,
+  special_servicing_date date,
+  reporting_period_end date,
+  source_id     text NOT NULL REFERENCES sources(id),
+  fetched_at    timestamptz NOT NULL
+);
+
+CREATE TABLE securitized_loan_properties (
+  loan_id       text NOT NULL REFERENCES securitized_loans(id),
+  seq           integer NOT NULL,
+  property_id   text REFERENCES properties(id),   -- null: not matched to a building
+  name_reported text,
+  address_reported text,
+  city          text,
+  zip           text,
+  property_type text,
+  rentable_area numeric,
+  occupancy     numeric,
+  noi           numeric,
+  dscr          numeric,
+  valuation     numeric,
+  valuation_date date,
+  financials_date date,
+  tenant1       text, tenant1_sf numeric, tenant1_lease_end date,
+  tenant2       text, tenant2_sf numeric, tenant2_lease_end date,
+  tenant3       text, tenant3_sf numeric, tenant3_lease_end date,
+  PRIMARY KEY (loan_id, seq)
+);
+
+CREATE TABLE market_rates (
+  series        text NOT NULL,                 -- 'SOFR', 'UST5', 'UST10'
+  as_of         date NOT NULL,
+  rate          numeric NOT NULL,
+  source_id     text NOT NULL REFERENCES sources(id),
+  fetched_at    timestamptz NOT NULL,
+  PRIMARY KEY (series, as_of)
+);
+
+CREATE TABLE sync_runs (
+  id            text PRIMARY KEY,
+  started_at    timestamptz NOT NULL,
+  finished_at   timestamptz,
+  ok            boolean NOT NULL,
+  sources       jsonb NOT NULL                 -- per source: state, rows, note
+);
+
+CREATE INDEX properties_parcel_idx ON properties (parcel_id);
+CREATE INDEX recorded_documents_property_idx ON recorded_documents (property_id, recorded_on);
+CREATE INDEX recorded_sales_property_idx ON recorded_sales (property_id, sale_date);
+CREATE INDEX slp_property_idx ON securitized_loan_properties (property_id);

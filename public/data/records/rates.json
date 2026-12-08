@@ -1,0 +1,1 @@
+{"stamp":{"source":"rates","dataset":"sofr,daily_treasury_yield_curve","publisherUpdated":null,"fetchedAt":"2026-12-08T06:07:34.445Z","period":"As of 2026-12-07"},"rows":[{"sofr":{"rate":3.91,"date":"2026-12-04"},"t5":{"rate":4.84,"date":"2026-12-07"},"t10":{"rate":5.01,"date":"2026-12-07"}}]}

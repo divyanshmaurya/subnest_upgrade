@@ -1,0 +1,6 @@
+[{"tr6_no":"TR6-1012992-10A-I1","cycle":"10","borough":"Manhattan","block":"835","lot":"15","sequence_no":"1","filing_date":"2026-04-13T11:34:45.000","submitted_on":"2026-05-08T00:00:00.000","current_status":"SWARMP","filing_status":"SWARMP"}
+,{"tr6_no":"TR6-802165-8A-A1","cycle":"8","borough":"Manhattan","block":"835","lot":"1","sequence_no":"1","filing_date":"2021-10-28T00:00:00.000","submitted_on":"2021-09-28T00:00:00.000","current_status":"SAFE","filing_status":"SAFE"}
+,{"tr6_no":"TR6-902166-9A-N1","cycle":"9","borough":"Manhattan","block":"835","lot":"41","sequence_no":"1","current_status":"SWARMP","filing_status":"No Report Filed"}
+,{"tr6_no":"TR6-602166-NA-I1","cycle":"6","borough":"Manhattan","block":"835","lot":"41","sequence_no":"1","filing_date":"2006-12-12T00:00:00.000","submitted_on":"2006-12-12T00:00:00.000","current_status":"SWARMP","filing_status":"UNSAFE"}
+,{"tr6_no":"TR6-602165-NA-I1","cycle":"6","borough":"Manhattan","block":"835","lot":"1","sequence_no":"1","filing_date":"2006-11-30T00:00:00.000","submitted_on":"2006-11-30T00:00:00.000","current_status":"SWARMP","filing_status":"SWARMP"}
+,{"tr6_no":"TR6-802165-8A-I1","cycle":"8","borough":"Manhattan","block":"835","lot":"1","sequence_no":"1","filing_date":"2018-06-28T00:00:00.000","submitted_on":"2018-06-28T00:00:00.000","current_status":"SAFE","filing_status":"UNSAFE"}]

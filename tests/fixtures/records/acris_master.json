@@ -1,0 +1,4 @@
+[{"document_id":"2026081000455002","doc_type":"MTGE","document_date":"2026-08-05T00:00:00.000","document_amt":"35730000","recorded_datetime":"2026-09-02T00:00:00.000","recorded_borough":"1","good_through_date":"2026-09-30T00:00:00.000"}
+,{"document_id":"2026081900877001","doc_type":"DEED","document_date":"2026-08-17T00:00:00.000","document_amt":"28250000","recorded_datetime":"2026-09-08T00:00:00.000","recorded_borough":"1","good_through_date":"2026-09-30T00:00:00.000"}
+,{"document_id":"2026082700755001","doc_type":"MTGE","document_date":"2026-08-25T00:00:00.000","document_amt":"120000000","recorded_datetime":"2026-09-02T00:00:00.000","recorded_borough":"1","good_through_date":"2026-09-30T00:00:00.000"}
+,{"document_id":"2026082800374001","doc_type":"DEED","document_date":"2026-08-20T00:00:00.000","document_amt":"33500000","recorded_datetime":"2026-09-03T00:00:00.000","recorded_borough":"1","good_through_date":"2026-09-30T00:00:00.000"}]

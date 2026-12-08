@@ -263,7 +263,8 @@ describe('filters and SQL', () => {
     for (const s of SAVED_QUERIES) {
       expect(isReadOnlySql(s.sql), s.id).toBe(true);
       const r = await db.query(s.sql);
-      expect(r.rows.length, s.id).toBeGreaterThan(0);
+      // Public-record queries run here on empty tables; tests/recordsSql.test.ts runs them on real fixture rows.
+      if (!s.id.startsWith('pr-')) expect(r.rows.length, s.id).toBeGreaterThan(0);
     }
   });
 

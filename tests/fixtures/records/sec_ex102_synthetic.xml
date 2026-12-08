@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic test file. Element names follow the EDGAR ABS XML Technical Specification
+     (eis_ABS_CMBSAssetData.xsd); every value is invented for unit tests. -->
+<assetData xmlns="http://www.sec.gov/edgar/document/absee/cmbs/assetdata">
+  <assets>
+    <assetTypeNumber>Prospectus Loan ID</assetTypeNumber>
+    <assetNumber>1</assetNumber>
+    <reportingPeriodBeginningDate>10-01-2099</reportingPeriodBeginningDate>
+    <reportingPeriodEndDate>10-31-2099</reportingPeriodEndDate>
+    <originationDate>01-15-2095</originationDate>
+    <originalLoanAmount>100000000.00</originalLoanAmount>
+    <maturityDate>02-01-2105</maturityDate>
+    <originalInterestRatePercentage>0.04250</originalInterestRatePercentage>
+    <property>
+      <propertyName>Test Office Building</propertyName>
+      <propertyAddress>22 West 34th Street</propertyAddress>
+      <propertyCity>New York</propertyCity>
+      <propertyState>NY</propertyState>
+      <propertyZip>10001</propertyZip>
+      <propertyCounty>New York</propertyCounty>
+      <propertyTypeCode>OF</propertyTypeCode>
+      <netRentableSquareFeetNumber>60000</netRentableSquareFeetNumber>
+      <valuationSecuritizationAmount>180000000.00</valuationSecuritizationAmount>
+      <valuationSecuritizationDate>11-01-2094</valuationSecuritizationDate>
+      <physicalOccupancySecuritizationPercentage>0.95</physicalOccupancySecuritizationPercentage>
+      <mostRecentValuationAmount>120000000.00</mostRecentValuationAmount>
+      <mostRecentValuationDate>06-30-2099</mostRecentValuationDate>
+      <mostRecentPhysicalOccupancyPercentage>0.62</mostRecentPhysicalOccupancyPercentage>
+      <largestTenant>Tenant A</largestTenant>
+      <squareFeetLargestTenantNumber>12000</squareFeetLargestTenantNumber>
+      <leaseExpirationLargestTenantDate>12-31-2101</leaseExpirationLargestTenantDate>
+      <secondLargestTenant>Tenant B</secondLargestTenant>
+      <squareFeetSecondLargestTenantNumber>8000</squareFeetSecondLargestTenantNumber>
+      <leaseExpirationSecondLargestTenantDate>06-30-2100</leaseExpirationSecondLargestTenantDate>
+      <mostRecentFinancialsStartDate>01-01-2099</mostRecentFinancialsStartDate>
+      <mostRecentFinancialsEndDate>06-30-2099</mostRecentFinancialsEndDate>
+      <mostRecentNetOperatingIncomeAmount>5400000.00</mostRecentNetOperatingIncomeAmount>
+      <mostRecentDebtServiceCoverageNetOperatingIncomePercentage>0.94</mostRecentDebtServiceCoverageNetOperatingIncomePercentage>
+    </property>
+    <reportPeriodInterestRatePercentage>4.25</reportPeriodInterestRatePercentage>
+    <reportPeriodEndActualBalanceAmount>95000000.00</reportPeriodEndActualBalanceAmount>
+    <reportPeriodEndScheduledLoanBalanceAmount>95100000.00</reportPeriodEndScheduledLoanBalanceAmount>
+    <paymentStatusLoanCode>3</paymentStatusLoanCode>
+    <primaryServicerName>Test Servicer</primaryServicerName>
+    <mostRecentSpecialServicerTransferDate>08-15-2099</mostRecentSpecialServicerTransferDate>
+  </assets>
+  <assets>
+    <assetNumber>2</assetNumber>
+    <reportingPeriodEndDate>10-31-2099</reportingPeriodEndDate>
+    <originalLoanAmount>20000000.00</originalLoanAmount>
+    <maturityDate>03-01-2104</maturityDate>
+    <property>
+      <propertyName>Test Apartments</propertyName>
+      <propertyAddress>100 Example Avenue</propertyAddress>
+      <propertyCity>Brooklyn</propertyCity>
+      <propertyState>NY</propertyState>
+      <propertyZip>11201</propertyZip>
+      <propertyTypeCode>MF</propertyTypeCode>
+      <mostRecentPhysicalOccupancyPercentage>97.5</mostRecentPhysicalOccupancyPercentage>
+    </property>
+    <reportPeriodEndScheduledLoanBalanceAmount>19000000.00</reportPeriodEndScheduledLoanBalanceAmount>
+    <paymentStatusLoanCode>0</paymentStatusLoanCode>
+  </assets>
+  <assets>
+    <assetNumber>3</assetNumber>
+    <reportingPeriodEndDate>10-31-2099</reportingPeriodEndDate>
+    <property>
+      <propertyName>Out Of Town Retail</propertyName>
+      <propertyAddress>1 Example Road</propertyAddress>
+      <propertyCity>Springfield</propertyCity>
+      <propertyState>IL</propertyState>
+      <propertyZip>62701</propertyZip>
+      <propertyTypeCode>RT</propertyTypeCode>
+    </property>
+    <paymentStatusLoanCode>0</paymentStatusLoanCode>
+  </assets>
+</assetData>

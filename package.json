@@ -16,7 +16,8 @@
     "preview": "vite preview",
     "test:live": "vitest run tests/live.gemini.test.ts",
     "sample-pdf": "WRITE_SAMPLE_PDF=1 vitest run tests/pdf.node.test.ts",
-    "db:seed": "tsx db/seed.ts"
+    "db:seed": "tsx db/seed.ts",
+    "records:sync": "tsx scripts/records-sync.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.2",

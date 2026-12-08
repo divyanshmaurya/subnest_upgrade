@@ -4,9 +4,9 @@
 import type { ScoredListing } from './marketAnalytics.js';
 import type { GeneratedMarket } from './marketData.js';
 
-type Val = string | number | boolean | null | string[] | { json: string };
+export type Val = string | number | boolean | null | string[] | { json: string };
 
-function lit(v: Val): string {
+export function lit(v: Val): string {
   if (v == null) return 'NULL';
   if (typeof v === 'number') return Number.isFinite(v) ? String(v) : 'NULL';
   if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
@@ -15,7 +15,7 @@ function lit(v: Val): string {
   return `'${v.replace(/'/g, "''")}'`;
 }
 
-function insert(table: string, cols: string[], rows: Val[][], batch = 500): string {
+export function insert(table: string, cols: string[], rows: Val[][], batch = 500): string {
   const out: string[] = [];
   for (let i = 0; i < rows.length; i += batch) {
     const chunk = rows.slice(i, i + batch).map((r) => `(${r.map(lit).join(',')})`);

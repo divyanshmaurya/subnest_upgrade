@@ -16,3 +16,4 @@ db/seed.sql
 # AWS Amplify
 .amplify
 amplify_outputs*
+.records-cache/

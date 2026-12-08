@@ -224,6 +224,47 @@ export interface SavedQuery {
 
 export const SAVED_QUERIES: SavedQuery[] = [
   {
+    id: 'pr-older-office',
+    title: 'Older Manhattan office buildings with a large mortgage from 2015 to 2019 and none since',
+    why: 'Loans from those years are coming due into a higher-rate market.',
+    sql: `SELECT p.address, p.parcel_id AS bbl, p.year_built, p.gross_area AS gross_sf_city_record,
+       d.recorded_on AS mortgage_recorded, round(d.amount / 1e6, 1) AS mortgage_millions
+FROM properties p
+JOIN recorded_documents d ON d.property_id = p.id AND d.doc_class = 'mortgage'
+WHERE p.record_kind = 'public_record' AND p.asset_class = 'office' AND p.year_built <= 1990
+  AND d.recorded_on BETWEEN DATE '2015-01-01' AND DATE '2019-12-31'
+  AND NOT EXISTS (SELECT 1 FROM recorded_documents x WHERE x.property_id = p.id
+                  AND x.doc_class = 'mortgage' AND x.recorded_on > DATE '2019-12-31')
+ORDER BY d.amount DESC
+LIMIT 50;`,
+  },
+  {
+    id: 'pr-occupancy',
+    title: 'Buildings reporting 75% occupancy or less in the latest benchmarking year',
+    why: 'Self-reported to the city; a starting point for a conversation, not a conclusion.',
+    sql: `SELECT p.address, p.asset_class, r.report_year, r.occupancy AS occupancy_pct_reported,
+       p.gross_area AS gross_sf_city_record
+FROM building_reports r
+JOIN properties p ON p.id = r.property_id
+WHERE r.report_year = (SELECT max(report_year) FROM building_reports)
+  AND r.occupancy <= 75
+ORDER BY p.gross_area DESC NULLS LAST
+LIMIT 50;`,
+  },
+  {
+    id: 'pr-cmbs-due',
+    title: 'Securitized loans on Manhattan buildings maturing within 24 months',
+    why: 'From servicer reports filed with the SEC; covers loans in public CMBS trusts only.',
+    sql: `SELECT p.address, l.trust, l.maturity_date, round(l.balance / 1e6, 1) AS balance_millions,
+       l.rate, sp.dscr, sp.occupancy
+FROM securitized_loans l
+JOIN securitized_loan_properties sp ON sp.loan_id = l.id
+JOIN properties p ON p.id = sp.property_id
+WHERE l.maturity_date <= CURRENT_DATE + INTERVAL '24 months'
+ORDER BY l.maturity_date
+LIMIT 50;`,
+  },
+  {
     id: 'inventory',
     title: 'Active inventory by borough and asset class',
     why: 'How much is for sale, where, and at what price per area.',
