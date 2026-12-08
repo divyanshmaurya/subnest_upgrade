@@ -137,7 +137,7 @@ export default function MarketHome({ onOpenData }: { onOpenPipeline?: () => void
             <button type="button" onClick={onOpenData} className="text-left text-[12px] text-slate-500 hover:text-slate-800">
               <Badge tone="info">Public record</Badge>
               <span className="ml-2">
-                {rec.origin === 'aws' ? 'Synced copy on AWS' : 'Bundled copy'} · checked {fmtDate(rec.manifest.generatedAt)}
+                {rec.origin === 'aws' ? 'Synced copy on AWS' : rec.origin === 'mixed' ? 'Synced and bundled copies' : 'Bundled copy'} · checked {fmtDate(rec.manifest.generatedAt)}
               </span>
             </button>
           )

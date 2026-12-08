@@ -1,16 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Changes, Manifest, ManifestSource, RecordFile, RecordSourceId } from '../../shared/records/types';
+import { pickManifest, type ManifestOrigin, type SourceOrigin } from '../../shared/records/pickManifest';
 
-// Public records: the manifest is read once per page load. The synced copy on AWS is used when
-// it is newer than the copy bundled with the site; if the AWS address is missing or can't be
-// reached, the bundled copy is used. Data never swaps in the middle of a session.
+// Public records: the manifest is read once per page load. For each source, the synced copy on AWS
+// is used when it loaded and is at least as fresh as the copy bundled with the site; otherwise the
+// bundled copy is (see pickManifest). Data never swaps in the middle of a session.
 
 /** The public data address (CloudFront in front of SubNest's S3 bucket). Not a secret. */
 export const DEFAULT_RECORDS_URL = '';
 export const RECORDS_URL = ((import.meta.env.VITE_RECORDS_URL as string | undefined) || DEFAULT_RECORDS_URL).replace(/\/$/, '');
 const BUNDLED_BASE = '/data/records/';
 
-export type RecordsOrigin = 'aws' | 'bundled';
+export type RecordsOrigin = ManifestOrigin;
 
 interface RecordsValue {
   status: 'loading' | 'ready' | 'error';
@@ -41,11 +42,12 @@ async function getJson<T>(url: string, ms = 8000): Promise<T> {
 }
 
 export function RecordsProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<{ status: RecordsValue['status']; manifest: Manifest | null; origin: RecordsOrigin | null; awsNote: string | null }>({
+  const [state, setState] = useState<{ status: RecordsValue['status']; manifest: Manifest | null; origin: RecordsOrigin | null; awsNote: string | null; from: Record<string, SourceOrigin> }>({
     status: 'loading',
     manifest: null,
     origin: null,
     awsNote: null,
+    from: {},
   });
   const files = useRef(new Map<string, Promise<RecordFile<unknown> | null>>());
 
@@ -55,10 +57,9 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
     const aws = RECORDS_URL ? getJson<Manifest>(`${RECORDS_URL}/records/manifest.json`, 5000).catch(() => null) : Promise.resolve(null);
     void Promise.all([bundled, aws]).then(([b, a]) => {
       if (!live) return;
-      const useAws = !!a && (!b || a.generatedAt >= b.generatedAt);
-      const manifest = useAws ? a : b;
-      const awsNote = !RECORDS_URL ? 'No AWS data address is configured for this build.' : !a ? 'The AWS copy could not be reached.' : !useAws ? 'The bundled copy is newer.' : null;
-      setState({ status: manifest ? 'ready' : 'error', manifest, origin: manifest ? (useAws ? 'aws' : 'bundled') : null, awsNote });
+      const pick = pickManifest(b, a);
+      const awsNote = !RECORDS_URL ? 'No AWS data address is configured for this build.' : !a ? 'The AWS copy could not be reached.' : pick.awsNote;
+      setState({ status: pick.manifest ? 'ready' : 'error', manifest: pick.manifest, origin: pick.origin, awsNote, from: pick.from });
     });
     return () => {
       live = false;
@@ -75,7 +76,7 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
     <T,>(id: RecordSourceId): Promise<RecordFile<T> | null> => {
       const s = state.manifest?.sources.find((x) => x.id === id);
       if (!s || !s.file) return Promise.resolve(null);
-      const base = state.origin === 'aws' ? `${RECORDS_URL}/records/` : BUNDLED_BASE;
+      const base = state.from[id] === 'aws' ? `${RECORDS_URL}/records/` : BUNDLED_BASE;
       const url = base + s.file;
       let p = files.current.get(url);
       if (!p) {
@@ -84,7 +85,7 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
       }
       return p as Promise<RecordFile<T> | null>;
     },
-    [state.manifest, state.origin],
+    [state.manifest, state.from],
   );
 
   const changes = useCallback((): Promise<Changes | null> => {
@@ -98,7 +99,7 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
     return p;
   }, [state.manifest, state.origin]);
 
-  const value = useMemo<RecordsValue>(() => ({ ...state, source, loaded, file, changes }), [state, source, loaded, file, changes]);
+  const value = useMemo<RecordsValue>(() => ({ status: state.status, manifest: state.manifest, origin: state.origin, awsNote: state.awsNote, source, loaded, file, changes }), [state, source, loaded, file, changes]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

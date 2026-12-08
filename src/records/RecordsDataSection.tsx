@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { fmtDate, fmtInt } from '../../shared/format';
 import { Badge, Card, Note, cx } from '../components/ui';
 import { Skeleton } from '../market/bits';
-import { RECORDS_URL, useRecords } from './RecordsState';
+import { useRecords } from './RecordsState';
 import { useRecordsData, type RecordsData } from './useRecordsData';
 
 function when(iso: string | null | undefined): string {
@@ -21,13 +21,10 @@ export function RecordsDataSection() {
   const [issues, setIssues] = useState<{ rows: { source: string; ref: string; rule: string; detail: string }[] } | null>(null);
   useEffect(() => {
     if (!r.manifest) return;
-    const base = r.origin === 'aws' ? `${RECORDS_URL}/records/` : '/data/records/';
-    const f = (r.manifest.sources as { id: string; file: string | null }[]).find((s) => s.id === 'issues')?.file ?? 'issues.json';
-    fetch(base + f)
-      .then((x) => (x.ok ? x.json() : null))
-      .then(setIssues)
+    void r.file<{ source: string; ref: string; rule: string; detail: string }>('issues' as never)
+      .then((f) => setIssues(f ? { rows: f.rows } : null))
       .catch(() => setIssues(null));
-  }, [r.manifest, r.origin]);
+  }, [r]);
 
   if (r.status === 'loading') return <Skeleton className="h-64" />;
   if (!r.manifest) return <Note tone="bad">The public-record manifest could not be loaded, from AWS or from the copy bundled with the site.</Note>;
@@ -39,8 +36,8 @@ export function RecordsDataSection() {
         title="Sync status"
         subtitle="Checked hourly. Updated when the publisher updates. Each source changes on its own schedule: daily, monthly or yearly."
         actions={
-          <Badge tone={r.origin === 'aws' ? 'ok' : 'neutral'} title={r.awsNote ?? undefined}>
-            {r.origin === 'aws' ? 'Using the synced copy on AWS' : 'Using the bundled copy'}
+          <Badge tone={r.origin === 'bundled' ? 'neutral' : 'ok'} title={r.awsNote ?? undefined}>
+            {r.origin === 'aws' ? 'Using the synced copy on AWS' : r.origin === 'mixed' ? 'Using the synced copy on AWS where it loaded' : 'Using the bundled copy'}
           </Badge>
         }
         bodyClassName="px-0 py-0"
