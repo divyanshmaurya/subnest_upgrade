@@ -127,3 +127,18 @@ describe('SEC_USER_AGENT', () => {
     expect(check.skip).toEqual({ state: 'skipped', note: 'SEC_USER_AGENT not set; loads on AWS' });
   });
 });
+
+describe('SEC first run', () => {
+  it('says why when EDGAR refuses both quarterly indexes, instead of coming back empty', async () => {
+    const { secAdapter } = await import('../shared/records/sec');
+    const ctx = {
+      sec: { getText: async () => { throw new Error('HTTP 403: Undeclared Automated Tool'); }, getJson: async () => ({}) },
+      cursor: null,
+      now: () => new Date('2026-12-08T09:00:00Z'),
+      deadline: Date.now() + 600_000,
+      buildings: async () => [],
+      log: () => {},
+    } as never;
+    await expect(secAdapter.fetch(ctx, {} as never)).rejects.toThrow(/EDGAR quarterly index not readable \(2026 Q3: HTTP 403.*2026 Q4: HTTP 403/);
+  });
+});

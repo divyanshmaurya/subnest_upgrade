@@ -315,13 +315,17 @@ async function runSec(ctx: AdapterContext): Promise<SecRaw> {
     const { year, q } = quarterOf(now);
     const prev = q === 1 ? { year: year - 1, q: 4 } : { year, q: q - 1 };
     const all: (SecFiling & { form: string })[] = [];
+    const errors: string[] = [];
     for (const p of [prev, { year, q }]) {
       try {
         all.push(...parseFormIndex(await sec.getText(`${SEC_BASE}/Archives/edgar/full-index/${p.year}/QTR${p.q}/form.idx`)));
       } catch (err) {
+        errors.push(`${p.year} Q${p.q}: ${(err as Error).message.slice(0, 120)}`);
         ctx.log(`sec: quarterly index ${p.year} Q${p.q}: ${(err as Error).message}`);
       }
     }
+    // Both indexes refused: say why (in runs.json and the manifest), rather than "came back empty".
+    if (errors.length === 2) throw new Error(`EDGAR quarterly index not readable (${errors.join('; ')})`);
     enqueue(cursor, all, SEC_FIRST_RUN_CAP);
     cursor.phase = 'daily';
     cursor.lastIndexDay = addDays(today, -1);
