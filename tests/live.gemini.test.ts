@@ -13,6 +13,8 @@ import { BUILDINGS, SUITES } from '../src/data/portfolio.js';
 import { SAMPLE_INQUIRIES } from '../src/data/inquiries.js';
 import { SAMPLE_INQUIRY_EXTRACTIONS } from '../src/data/inquiryExtractions.js';
 import type { AskData } from '../shared/askTools.js';
+import { getDataset } from '../shared/marketDataset.js';
+import { parseContextFor, type MarketQueryParse } from '../shared/marketParse.js';
 
 const env = { ...loadEnv('development', process.cwd(), ''), ...process.env };
 const key = env.GEMINI_API_KEY;
@@ -75,6 +77,24 @@ describe.skipIf(!key)('live Gemini', () => {
     const a = r.body.data as AskAnswer;
     expect(a.toolCalls.map((t) => t.name)).toContain('capRateAtPrice');
     expect(a.answer).toContain('6.90%');
+    expect(a.grounding.ungrounded).toEqual([]);
+  });
+
+  it('parses a plain-English market search into a filter, and chats with the market tools', { timeout: 90_000 }, async () => {
+    const context = parseContextFor(getDataset('nyc'));
+    const p = await handleAIRequest({ method: 'POST', headers, body: { task: 'parseMarketQuery', input: { text: 'Retail in Brooklyn under $30M priced below comps', context } } }, live, deps);
+    expect(p.status, JSON.stringify(p.body)).toBe(200);
+    const f = (p.body.data as MarketQueryParse).filter;
+    expect(f.assetClasses).toEqual(['retail']);
+    expect(f.districts).toEqual(['Brooklyn']);
+    expect(f.priceMax).toBe(30_000_000);
+    expect(f.signals).toContain('below_comps');
+
+    const data: AskData = { today: '2026-12-07', deal: null, buildings: BUILDINGS, suites: SUITES, inquiries: [], market: { marketId: 'nyc' } };
+    const c = await handleAIRequest({ method: 'POST', headers, body: { task: 'chat', input: { question: 'Best value-add office deals in Brooklyn', history: [], data } } }, live, deps);
+    expect(c.status, JSON.stringify(c.body)).toBe(200);
+    const a = c.body.data as AskAnswer;
+    expect(a.toolCalls.some((t) => t.name === 'searchListings')).toBe(true);
     expect(a.grounding.ungrounded).toEqual([]);
   });
 });
