@@ -27,9 +27,9 @@ function recordsAnswer(input: ChatInput): { data: AskAnswer; note: string } | nu
   type View = Record<string, unknown> & { address: string; bbl: string };
   const bline = (b: View, extra: string) => `- **${b.address}** (BBL ${b.bbl}): ${extra}`;
   if (tool === 'topTargets') {
-    const t = res.targets as (View & { targetScore: string; area: string })[];
+    const t = res.targets as (View & { targetScore: string; area: string; signalsFired: string[] })[];
     lines.push(`Top ${t.length} targets in your buy box (${res.funnel}):`);
-    for (const b of t) lines.push(bline(b, `${b.area}. ${b.targetScore}.`));
+    for (const b of t) lines.push(bline(b, `${b.area}, ${b.targetScore.split(':')[0]}: ${b.signalsFired.join(', ').toLowerCase() || 'no signals'}.`));
   } else if (tool === 'conversionCandidates') {
     const t = res.highestScores as (View & { conversionScreen: string; grossSf: unknown })[];
     lines.push(`**${res.eligibleBuildings}** office buildings pass the conversion screen. The highest scores:`);

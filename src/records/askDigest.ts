@@ -55,7 +55,7 @@ function digestOf(b: Building, data: RecordsData, target: TargetRow | undefined)
     lastMortgage: mort ? { date: mort.documentDate ?? mort.recordedOn, amount: mort.amount } : null,
     securitizedLoan: loan ? { balance: loan.balance, rate: loan.rate, maturity: loan.maturity, status: loan.paymentStatusLabel } : null,
     conversion: conv ? { eligible: conv.eligible, score: conv.score } : null,
-    target: target ? { score: target.score, signals: target.signals.map((s) => `${s.label} (${s.detail})`) } : null,
+    target: target ? { score: target.score, signals: target.signals.map((s) => `${s.label}: ${s.detail.replace(/[.\s]+$/, '')}`), names: target.signals.map((s) => s.label) } : null,
   };
 }
 

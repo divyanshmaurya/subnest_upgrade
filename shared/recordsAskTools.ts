@@ -23,7 +23,7 @@ export interface AskBuilding {
   lastMortgage: { date: string | null; amount: number | null } | null;
   securitizedLoan: { balance: number | null; rate: number | null; maturity: string | null; status: string | null } | null;
   conversion: { eligible: boolean; score: number } | null;
-  target: { score: number; signals: string[] } | null;
+  target: { score: number; signals: string[]; names?: string[] } | null;
 }
 
 export interface AskLoanDue {
@@ -85,6 +85,7 @@ export function buildingView(b: AskBuilding) {
       : 'none found in loaded SEC filings',
     conversionScreen: b.conversion ? (b.conversion.eligible ? `eligible, score ${b.conversion.score} of 100` : 'not eligible') : 'not screened',
     targetScore: b.target ? `${b.target.score} points: ${b.target.signals.join('; ') || 'no signals'}` : 'outside the buy box or no signal',
+    signalsFired: b.target?.names ?? [],
   };
 }
 
