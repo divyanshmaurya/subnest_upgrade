@@ -13,6 +13,9 @@ import { scoresToSql, tablesToSql } from '../shared/marketSql.js';
 import { MARKET_AS_OF, MARKET_CONFIGS } from '../shared/marketConfig.js';
 import { area, money, moneyShort, perArea, unitView } from '../shared/marketUnits.js';
 import { daysBetween } from '../shared/dates.js';
+import { DEFAULT_UNDERWRITE, memoFacts, pipelineDealFromListing, quickUnderwrite, screeningMemo } from '../shared/marketUnderwrite.js';
+import { checkNumbersGrounded } from '../shared/grounding.js';
+import { SAMPLE_FX_TO_USD, SF_PER_SQM } from '../shared/marketConfig.js';
 
 const ds = getDataset('nyc');
 const an = analyzeMarket(ds);
@@ -308,5 +311,81 @@ describe('global markets', () => {
     expect(perArea(1076.39, usd)).toBe('$127/SF');
     expect(area(100, usd)).toBe('1,076 SF');
     expect(money(5, unitView({ currency: 'USD', areaUnit: 'sf' }, true))).toBe('$5');
+  });
+});
+
+describe('market quick underwrite, memo and pipeline', () => {
+  const flat = { ...DEFAULT_UNDERWRITE, noiGrowth: 0, exitCapSpread: 0, closingCosts: 0, sellingCosts: 0 };
+  const income = scored.find((s) => s.fact.listing.noiInPlace != null && s.fact.listing.noiInPlace > 0 && s.fact.listing.occupancy != null && s.fact.listing.occupancy < 0.8)!;
+
+  it('unlevered IRR equals the cap rate when nothing changes (hand check)', () => {
+    // Buy at 6% cap, flat NOI, sell at the same cap with no costs: the unlevered IRR is exactly 6%.
+    const price = 10_000_000;
+    const x = { ...income, comps: null, fact: { ...income.fact, capRate: 0.06, listing: { ...income.fact.listing, askingPrice: price, noiInPlace: 600_000 } } };
+    const u = quickUnderwrite(x, flat);
+    expect(u.capRate).toBeCloseTo(0.06, 10);
+    expect(u.inPlace!.exitCap).toBeCloseTo(0.06, 10);
+    expect(u.inPlace!.exitValue).toBeCloseTo(price, 2);
+    expect(u.inPlace!.unleveredIrr!).toBeCloseTo(0.06, 6);
+  });
+
+  it('sizes the loan as the smallest of the three limits', () => {
+    const u = quickUnderwrite(income);
+    const s = u.sizing!;
+    const min = Math.min(...s.limits.map((l) => l.loan));
+    // shared/debt.ts rounds the loan down to the nearest $10,000.
+    expect(s.maxLoan).toBeLessThanOrEqual(min);
+    expect(s.maxLoan).toBeGreaterThan(min - 10_000);
+  });
+
+  it('value-add stabilized NOI follows its formula', () => {
+    const u = quickUnderwrite(income);
+    const l = income.fact.listing;
+    const occLift = Math.max(1, DEFAULT_UNDERWRITE.stabilizedOccupancy / l.occupancy!);
+    const rentLift = l.inPlaceRent && l.marketRent ? Math.max(1, l.marketRent / l.inPlaceRent) : 1;
+    expect(u.stabilizedNoi!).toBeCloseTo(l.noiInPlace! * occLift * rentLift, 2);
+    expect(u.valueAdd!.capex).toBeCloseTo((u.stabilizedNoi! - l.noiInPlace!) * DEFAULT_UNDERWRITE.capexPerNoiDollar, 2);
+  });
+
+  it('development sites get a note, not returns', () => {
+    const dev = scored.find((s) => s.fact.property.assetClass === 'development')!;
+    const u = quickUnderwrite(dev);
+    expect(u.inPlace).toBeNull();
+    expect(u.note).toMatch(/Development site/);
+  });
+
+  it('every screening memo passes the grounding check, in both markets', () => {
+    for (const id of ['nyc', 'london'] as const) {
+      const d = getDataset(id);
+      const units = unitView(d.market, false);
+      for (const s of scoreMarket(d, DEFAULT_BUY_BOX[id])) {
+        const u = quickUnderwrite(s);
+        const facts = memoFacts(s, s.fit, u, units);
+        const g = checkNumbersGrounded(screeningMemo(s, s.fit, u, facts), facts);
+        expect(g.ungrounded, s.fact.id).toEqual([]);
+      }
+    }
+  });
+
+  it('builds a Screening-stage pipeline deal linked to the listing', () => {
+    const top = topMatches(scored)[0]!;
+    const u = quickUnderwrite(top);
+    const d = pipelineDealFromListing(top, top.fit, u, { owner: 'Avery Chen', now: '2026-12-07T15:00:00Z', marketId: 'nyc', currency: 'USD', areaUnit: 'sf' });
+    expect(d.stage).toBe('Screening');
+    expect(d.source).toBe('market');
+    expect(d.marketListingId).toBe(top.fact.id);
+    expect(d.fitScore).toBe(top.fit.score);
+    expect(d.signals).toEqual(top.signals.map((s) => s.key));
+    expect(d.price).toBe(top.fact.listing.askingPrice);
+  });
+
+  it('converts London deals to USD and SF at the sample rate', () => {
+    const ldn = getDataset('london');
+    const s = scoreMarket(ldn, DEFAULT_BUY_BOX.london).find((x) => x.fact.listing.noiInPlace)!;
+    const u = quickUnderwrite(s);
+    const d = pipelineDealFromListing(s, s.fit, u, { owner: 'Avery Chen', now: '2026-12-07T15:00:00Z', marketId: 'london', currency: 'GBP', areaUnit: 'sqm' });
+    expect(d.price).toBe(Math.round(s.fact.listing.askingPrice * SAMPLE_FX_TO_USD.GBP!));
+    expect(d.rsf).toBe(Math.round(s.fact.property.grossArea * SF_PER_SQM));
+    expect(d.note).toMatch(/sample FX/);
   });
 });

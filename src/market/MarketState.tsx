@@ -1,3 +1,4 @@
+import { ASSET_LABEL } from '../../shared/marketTypes';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getDataset, type MarketDataset } from '../../shared/marketDataset';
 import { analyzeMarket, scoreMarket, type ScoredListing } from '../../shared/marketAnalytics';
@@ -169,14 +170,11 @@ export function useMarket(): MarketValue {
 }
 
 export function describeBuyBox(b: BuyBox): string {
-  const m = (n: number | null) => (n == null ? 'any' : n >= 1e6 ? `${Math.round(n / 1e6)}M` : String(n));
-  return [
-    b.assetClasses.join(', '),
-    b.districts.length ? b.districts.join(', ') : 'all areas',
-    `price ${m(b.priceMin)}–${m(b.priceMax)}`,
-    b.minCapRate != null ? `cap ≥ ${(b.minCapRate * 100).toFixed(2)}%` : null,
+  const m = (n: number | null) => (n == null ? 'any' : n >= 1e6 ? `${Math.round(n / 1e6)}M` : n.toLocaleString('en-US'));
+  const scored = [
+    b.minCapRate != null ? `cap rate ≥ ${(b.minCapRate * 100).toFixed(2)}%` : null,
+    b.maxPricePerArea != null ? `price per area ≤ ${b.maxPricePerArea.toLocaleString('en-US')}` : null,
     `${b.signals.length} signals`,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  ].filter(Boolean);
+  return `${b.assetClasses.map((c) => ASSET_LABEL[c]).join(', ')} in ${b.districts.length ? b.districts.join(', ') : 'all areas'}, ${m(b.priceMin)}–${m(b.priceMax)}. Scored on ${scored.join(', ')}.`;
 }

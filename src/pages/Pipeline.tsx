@@ -4,6 +4,11 @@ import { OPEN_STAGES, PIPELINE_STAGES, pipelineTotals, stageSummary, withMetrics
 import { fmtDate, fmtMoney, fmtMoneyShort, fmtPct, fmtPsf, fmtSf } from '../../shared/format';
 import { Badge, Button, Card, PageHeader, StatusIcon, cx } from '../components/ui';
 import { Num } from '../components/Provenance';
+import { FitBadge, SignalChip } from '../market/bits';
+import { useMarket } from '../market/MarketState';
+import { SIGNAL_KEYS, type SignalKey } from '../../shared/marketSignals';
+
+const isSignalKey = (k: string): k is SignalKey => (SIGNAL_KEYS as readonly string[]).includes(k);
 
 const APPROVAL_LABEL: Record<ApprovalStatus, { text: string; tone: 'neutral' | 'info' | 'ok' | 'warn' }> = {
   draft: { text: 'Memo draft', tone: 'neutral' },
@@ -21,8 +26,13 @@ const STAGE_DOT: Record<PipelineStage, string> = {
   Passed: 'bg-slate-300',
 };
 
-export function Pipeline({ onOpenDeal }: { onOpenDeal: () => void; onOpenListing?: () => void }) {
+export function Pipeline({ onOpenDeal, onOpenListing }: { onOpenDeal: () => void; onOpenListing?: () => void }) {
   const ws = useWorkspace();
+  const market = useMarket();
+  const openListing = (id: string) => {
+    market.openListing(id);
+    onOpenListing?.();
+  };
   const [view, setView] = useState<'board' | 'table'>('board');
   const [showClosed, setShowClosed] = useState(false);
   const rows = useMemo(() => ws.deals.map(withMetrics), [ws.deals]);
@@ -108,7 +118,7 @@ export function Pipeline({ onOpenDeal }: { onOpenDeal: () => void; onOpenListing
                   <div className="space-y-2">
                     {list.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 px-3 py-5 text-center text-[12px] text-slate-400">No deals</p>}
                     {list.map((d) => (
-                      <DealCard key={d.id} d={d} approval={ws.approvals[d.id]?.status} onOpen={() => open(d)} onStage={(st) => ws.setStage(d.id, st)} />
+                      <DealCard key={d.id} d={d} approval={ws.approvals[d.id]?.status} onOpen={() => open(d)} onStage={(st) => ws.setStage(d.id, st)} onListing={d.marketListingId ? () => openListing(d.marketListingId!) : undefined} />
                     ))}
                   </div>
                 </section>
@@ -189,7 +199,7 @@ function StageSelect({ value, onChange, name }: { value: PipelineStage; onChange
   );
 }
 
-function DealCard({ d, approval, onOpen, onStage }: { d: DealRow; approval?: ApprovalStatus; onOpen: () => void; onStage: (s: PipelineStage) => void }) {
+function DealCard({ d, approval, onOpen, onStage, onListing }: { d: DealRow; approval?: ApprovalStatus; onOpen: () => void; onStage: (s: PipelineStage) => void; onListing?: () => void }) {
   const openable = !!d.hasMemo;
   const owner = USERS.find((u) => u.name === d.owner);
   return (
@@ -223,7 +233,7 @@ function DealCard({ d, approval, onOpen, onStage }: { d: DealRow; approval?: App
       </dl>
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         {d.leveredIrr != null && (
-          <Badge tone="brand" title={`${d.holdYears}-year hold, from the Deal Desk returns model`}>
+          <Badge tone="brand" title={d.source === 'market' ? `${d.holdYears}-year hold, from the Market quick underwrite` : `${d.holdYears}-year hold, from the Deal Desk returns model`}>
             {fmtPct(d.leveredIrr, 1)} levered IRR
           </Badge>
         )}
@@ -235,6 +245,24 @@ function DealCard({ d, approval, onOpen, onStage }: { d: DealRow; approval?: App
         )}
         {d.occupancy != null && <span className="text-[11.5px] text-slate-500">{fmtPct(d.occupancy, 0)} leased</span>}
       </div>
+      {d.source === 'market' && d.fitScore != null && (
+        <div className="mt-2.5 flex items-start gap-2 rounded-md bg-slate-50 p-2 ring-1 ring-slate-100">
+          <FitBadge score={d.fitScore} size="sm" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap gap-1">
+              {(d.signals ?? []).filter(isSignalKey).map((k) => (
+                <SignalChip key={k} k={k} />
+              ))}
+              {(d.signals ?? []).length === 0 && <span className="text-[11.5px] text-slate-500">No signals</span>}
+            </div>
+            {onListing && (
+              <button type="button" onClick={onListing} className="mt-1 text-[12px] font-semibold text-ink-700 hover:underline">
+                Open listing {d.marketListingId} →
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       {d.note && <p className="mt-2 text-[12px] leading-snug text-slate-600">{d.note}</p>}
       <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
         <StageSelect value={d.stage} onChange={onStage} name={d.name} />

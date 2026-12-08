@@ -31,9 +31,15 @@ export interface PipelineDeal {
   /** An offering memo is on file, so the deal can be opened in Deal Desk. */
   hasMemo?: boolean;
   /** Deals saved from Deal Desk carry the memo's name so they can be matched again. */
-  source: 'deal-desk' | 'sample';
+  source: 'deal-desk' | 'sample' | 'market';
   updatedAt: string;
   note?: string;
+  /** Deals added from the Market explorer link back to their listing. */
+  marketListingId?: string;
+  marketId?: string;
+  fitScore?: number;
+  /** Signal keys that fired when the deal was added. */
+  signals?: string[];
 }
 
 export interface DealRow extends PipelineDeal {
