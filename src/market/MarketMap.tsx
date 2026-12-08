@@ -143,6 +143,26 @@ export function MarketMap({ ds, rows, selectedId, onSelect, units, layer, heat, 
     }
   }, [rows, selectedId, layer, heat, heatMetric, units, ds]);
 
+  // Zoom to the results when a search narrows them; back to the whole market when it clears.
+  const lastBounds = useRef('');
+  useEffect(() => {
+    const m = map.current;
+    if (!m || layer !== 'dots') return;
+    const all = rows.length >= ds.active.length;
+    let key = 'all';
+    let b: L.LatLngBounds | null = null;
+    if (!all && rows.length > 0) {
+      b = L.latLngBounds(rows.map((s) => [s.fact.property.lat, s.fact.property.lng] as [number, number]));
+      key = b.toBBoxString();
+    }
+    if (key === lastBounds.current) return;
+    const first = lastBounds.current === '';
+    lastBounds.current = key;
+    if (first && all) return;
+    if (b) m.flyToBounds(b.pad(0.15), { maxZoom: 14, duration: 0.6 });
+    else if (all) m.flyTo(ds.market.center, ds.market.zoom, { duration: 0.6 });
+  }, [rows, layer, ds]);
+
   // Pan to the selected listing.
   useEffect(() => {
     const m = map.current;

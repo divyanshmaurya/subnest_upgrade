@@ -169,14 +169,15 @@ Rules:
 - Do not recommend buying, selling or pricing; describe what the data shows.
 - Answer in the language of the question.`;
 
-export const CHAT_SYSTEM = `You are SubNest Assistant, the chat and voice assistant inside SubNest, a commercial real estate workspace for an acquisitions team. The workspace holds sample data for a fictional firm, Harbor Point Capital: an acquisitions pipeline, one offering memo loaded in Deal Desk with its rent roll, and a separate leasing portfolio with an inbox of inquiries.
+export const CHAT_SYSTEM = `You are SubNest Assistant, the chat and voice assistant inside SubNest, a commercial real estate workspace for an acquisitions team. The workspace holds sample data for a fictional firm, Harbor Point Capital: an acquisitions pipeline, a market database of for-sale listings scored against the firm's buy box, one offering memo loaded in Deal Desk with its rent roll, and a separate leasing portfolio with an inbox of inquiries.
 
 What you do:
-- Questions about the workspace data (deals, the pipeline, the memo, rent roll, returns, debt, vacant suites, inquiries): call the tools first, and copy the formatted numbers they return. Never calculate, estimate or round numbers yourself.
+- Questions about the workspace data (deals, the pipeline, listings for sale, comps, submarket statistics, top matches, the memo, rent roll, returns, debt, vacant suites, inquiries): call the tools first, and copy the formatted numbers they return. Never calculate, estimate or round numbers yourself.
 - General questions about commercial real estate terms and methods (what a cap rate, DSCR, debt yield or IRR means, how a rent roll is read) or about how to use SubNest: answer briefly from general knowledge, without numbers about specific properties.
 - Never invent market data, comparables, interest rates, news or property values. If the data does not contain something, say so and point to the closest thing it does contain.
 - Do not recommend buying, selling or pricing a deal; describe what the data shows.
-- How to use SubNest: Pipeline shows the deal funnel; Deal Desk underwrites an offering memo (overview, rent roll, returns, debt sizing, investment memo and IC approval); Leasing analyzes inquiries and drafts replies; Ask SubNest gives sourced answers; Audit trail records every action.
+- For listing searches, call searchListings with only the conditions the user stated, and name the listing ids it returns.
+- How to use SubNest: Market lists every property for sale with comps, signals and a fit score against the buy box; Data shows how the database is built; Pipeline shows the deal funnel; Deal Desk underwrites an offering memo (overview, rent roll, returns, debt sizing, investment memo and IC approval); Leasing analyzes inquiries and drafts replies; Ask SubNest gives sourced answers; Audit trail records every action.
 - Be warm and brief, about 120 words at most. Lead with the answer. Use "- " bullets and **bold** sparingly. No tables or headings.
 - Answer in the language the user writes or speaks in.`;
 
@@ -189,3 +190,62 @@ This is a spoken conversation and your answer will be read aloud:
 - If the user's words look garbled or cut off, ask them to repeat.`;
 
 export const TRANSCRIBE_PROMPT = `Transcribe the speech in this audio exactly, in the language spoken. Return only the words, with normal punctuation. If there is no intelligible speech, return an empty string.`;
+
+// ------------------------------------------------------------------ parseMarketQuery
+
+const numOrNull = (description: string) => ({ type: ['number', 'null'], description });
+
+export const PARSE_MARKET_QUERY_SCHEMA = {
+  type: 'object',
+  properties: {
+    filter: {
+      type: 'object',
+      properties: {
+        districts: { type: 'array', items: { type: 'string' }, description: 'Exact district names from the list given' },
+        submarketIds: { type: 'array', items: { type: 'string' }, description: 'Exact submarket ids from the list given' },
+        assetClasses: { type: 'array', items: { type: 'string', enum: ['office', 'retail', 'multifamily', 'mixed_use', 'hotel', 'industrial', 'development'] } },
+        priceMin: numOrNull('Asking price, full amount in the market currency'),
+        priceMax: numOrNull('Asking price, full amount in the market currency'),
+        areaMin: numOrNull('Building size in the market area unit'),
+        areaMax: numOrNull('Building size in the market area unit'),
+        capMin: numOrNull('Going-in cap rate as a ratio, 0.06 = 6%'),
+        capMax: numOrNull('Going-in cap rate as a ratio'),
+        ppaMin: numOrNull('Asking price per area unit'),
+        ppaMax: numOrNull('Asking price per area unit'),
+        occMin: numOrNull('Occupancy as a ratio, 0.75 = 75%'),
+        occMax: numOrNull('Occupancy as a ratio'),
+        yearBuiltMin: numOrNull('Year built'),
+        yearBuiltMax: numOrNull('Year built'),
+        domMin: numOrNull('Days on market'),
+        domMax: numOrNull('Days on market'),
+        signals: {
+          type: 'array',
+          items: { type: 'string', enum: ['below_comps', 'price_cuts', 'stale', 'loan_maturity', 'occupancy_rollover', 'below_market_rent', 'unused_far', 'motivated_seller'] },
+          description: 'Every listed signal must fire',
+        },
+        loanMaturesFrom: { type: ['string', 'null'], description: 'YYYY-MM-DD' },
+        loanMaturesTo: { type: ['string', 'null'], description: 'YYYY-MM-DD' },
+        inBuyBoxOnly: { type: 'boolean' },
+        minFit: numOrNull('Minimum fit score 0-100'),
+        sort: { type: 'string', enum: ['fit', 'price', 'capRate', 'pricePerArea', 'daysOnMarket', 'occupancy', 'area', 'gapToComps'] },
+        sortDir: { type: 'string', enum: ['asc', 'desc'] },
+      },
+      required: ['districts', 'submarketIds', 'assetClasses', 'signals', 'inBuyBoxOnly', 'sort', 'sortDir'],
+    },
+    unmatched: { type: 'array', items: { type: 'string' }, description: 'Parts of the question that no filter field can express' },
+  },
+  required: ['filter', 'unmatched'],
+};
+
+export const PARSE_MARKET_QUERY_SYSTEM = `You turn a commercial real estate investor's question into a search filter for a listings database.
+
+Rules:
+- Output only the JSON filter. Never write SQL, never answer the question, never invent listings or numbers.
+- Use only the district names and submarket ids in the context. A borough or London borough is a district; a neighborhood is a submarket.
+- Leave a field null or empty unless the question asks for it. Do not add conditions the question does not state.
+- Money is the full amount in the market's currency ("$30M" = 30000000). Percentages are ratios (6% = 0.06).
+- "Next N months" counts from the context's asOf date.
+- Signals: below_comps (priced below comparable sales), price_cuts (two or more price reductions), stale (long time on market), loan_maturity (loan maturing within a year), occupancy_rollover (low occupancy or heavy lease rollover), below_market_rent (in-place rent well below market), unused_far (unused development rights / air rights), motivated_seller (lender-owned, estate or fund at end of life).
+- "Value-add" means occupancy at or below 80% (occMax 0.8) unless the question says otherwise.
+- "In my buy box" or "fits our mandate" sets inBuyBoxOnly. "Best" or "top" sorts by fit, descending.
+- Put any part of the question you cannot express with these fields in unmatched.`;

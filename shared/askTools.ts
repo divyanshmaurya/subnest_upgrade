@@ -41,6 +41,7 @@ import type {
   Suite,
 } from './types.js';
 import { FIELD_DEFS } from './types.js';
+import { MARKET_TOOLS, type AskMarket } from './marketAskTools.js';
 
 // ------------------------------------------------------------------ data
 
@@ -59,6 +60,8 @@ export interface AskData {
   inquiries: AskInquiry[];
   /** The firm's acquisitions pipeline (optional: the chat assistant sends it). */
   pipeline?: AskPipelineDeal[];
+  /** The selected market and buy box (optional): enables the market tools. */
+  market?: AskMarket;
 }
 
 export interface AskPipelineDeal {
@@ -773,6 +776,8 @@ const TOOLS: Record<string, { decl: ToolDeclaration; run: Runner }> = {
   },
 };
 
+Object.assign(TOOLS, MARKET_TOOLS);
+
 export const ASK_TOOL_DECLARATIONS: ToolDeclaration[] = Object.values(TOOLS).map((t) => t.decl);
 export const ASK_TOOL_NAMES = Object.keys(TOOLS);
 
@@ -802,5 +807,9 @@ export function describeAskData(data: AskData): string {
     `Leasing inbox: ${data.inquiries.length} inquiries, ${data.inquiries.filter((q) => q.extraction).length} analyzed.`,
   );
   if (data.pipeline?.length) lines.push(`Acquisitions pipeline: ${data.pipeline.length} deals (listPipelineDeals).`);
+  if (data.market)
+    lines.push(
+      `Market database: active for-sale listings, closed sales and loans for ${data.market.marketId === 'london' ? 'London (GBP, square metres)' : 'New York City (USD, square feet)'}, fictional sample data, scored against the user's buy box (searchListings, compsFor, marketStats, topMatches).`,
+    );
   return lines.join('\n');
 }

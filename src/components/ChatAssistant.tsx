@@ -22,6 +22,7 @@ import {
 import { useDeal } from '../state/DealState';
 import { useLeasing } from '../state/LeasingState';
 import { useWorkspace } from '../state/Workspace';
+import { useMarket } from '../market/MarketState';
 import type { AskTurn } from '../../shared/askTools';
 import type { AskAnswer } from '../../shared/types';
 import { MiniMarkdown } from './MiniMarkdown';
@@ -43,6 +44,7 @@ type Phase = 'off' | 'starting' | 'listening' | 'transcribing' | 'thinking' | 's
 
 const STARTERS = [
   'How is the pipeline looking?',
+  'Best value-add office deals in Brooklyn',
   'What is the cap rate at the asking price?',
   'Which leases expire in 2027?',
   'What does debt yield mean?',
@@ -137,6 +139,7 @@ function Orb({ phase, level, onTap }: { phase: Phase; level: number; onTap: () =
 export function ChatAssistant() {
   const ai = useAIMode();
   const ws = useWorkspace();
+  const market = useMarket();
   const deal = useDeal();
   const l = useLeasing();
   const [open, setOpen] = useState(false);
@@ -209,10 +212,11 @@ export function ChatAssistant() {
             holdYears: d.holdYears,
             approval: ws.approvals[d.id]?.status ?? null,
           })),
+          market: { marketId: market.marketId, buyBox: market.buyBox },
         },
       };
     },
-    [deal.extraction, deal.financing, deal.returnsAssumptions, l.views, l.today, ws.deals, ws.approvals],
+    [deal.extraction, deal.financing, deal.returnsAssumptions, l.views, l.today, ws.deals, ws.approvals, market.marketId, market.buyBox],
   );
 
   /** Sends one user turn and returns the assistant's reply text (or null on failure). */

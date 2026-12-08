@@ -14,6 +14,7 @@ import { MarketMap, type MapLayer } from '../market/MarketMap';
 import { ListingDrawer } from '../market/ListingDrawer';
 import { BuyBoxEditor } from '../market/BuyBoxEditor';
 import { UnderwritePanel } from '../market/UnderwritePanel';
+import { MarketAsk } from '../market/MarketAsk';
 
 const pct = (x: number | null | undefined, d = 1) => (x == null ? '—' : `${(x * 100).toFixed(d)}%`);
 const PAGE = 60;
@@ -108,6 +109,8 @@ export default function MarketPage({ onOpenPipeline, onOpenData }: { onOpenPipel
       />
 
 
+      <MarketAsk current={filter} onApply={setFilter} />
+
       {!ds || !scored ? (
         <MarketSkeleton />
       ) : (
@@ -139,7 +142,7 @@ export default function MarketPage({ onOpenPipeline, onOpenData }: { onOpenPipel
             </aside>
 
             <div className="min-w-0 space-y-3">
-              <div className="flex flex-wrap items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200">
+              <div id="market-results" className="flex scroll-mt-20 flex-wrap items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200">
                 <Button size="sm" variant="secondary" className="lg:hidden" onClick={() => setMobileFilters((v) => !v)} aria-expanded={mobileFilters}>
                   {mobileFilters ? 'Hide filters' : 'Filters'}
                 </Button>

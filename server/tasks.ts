@@ -14,7 +14,10 @@ import {
   EXTRACT_INQUIRY_SYSTEM,
   EXTRACT_MEMO_SCHEMA,
   EXTRACT_MEMO_SYSTEM,
+  PARSE_MARKET_QUERY_SCHEMA,
+  PARSE_MARKET_QUERY_SYSTEM,
 } from './prompts.js';
+import { normalizeParse, type MarketParseContext } from '../shared/marketParse.js';
 
 export interface TaskContext {
   apiKey: string;
@@ -94,6 +97,24 @@ export const RUNNERS: Partial<Record<AITask, TaskRunner>> = {
     const text = requireString(input, 'text');
     const raw = await jsonTask(ctx, EXTRACT_INQUIRY_SYSTEM, `Inquiry:\n<<<\n${text}\n>>>`, EXTRACT_INQUIRY_SCHEMA);
     return normalizeInquiryExtraction(raw);
+  },
+
+  parseMarketQuery: async (input, ctx) => {
+    const data = requireObject(input);
+    const text = requireString(data, 'text');
+    if (text.length > 500) throw new TaskInputError('input.text is too long');
+    const c = requireObject(data.context) as unknown as MarketParseContext;
+    if (!Array.isArray(c.districts) || !Array.isArray(c.submarkets)) throw new TaskInputError('input.context must list districts and submarkets');
+    const context = {
+      market: c.marketId,
+      currency: c.currency,
+      areaUnit: c.areaUnit,
+      asOf: c.asOf,
+      districts: c.districts,
+      submarkets: c.submarkets.map((s) => ({ id: s.id, name: s.name, district: s.district })),
+    };
+    const raw = await jsonTask(ctx, PARSE_MARKET_QUERY_SYSTEM, `Context:\n${JSON.stringify(context)}\n\nQuestion:\n<<<\n${text}\n>>>`, PARSE_MARKET_QUERY_SCHEMA);
+    return normalizeParse(raw, c);
   },
 
   ask: (input, ctx) => import('./ask.js').then((m) => m.runAsk(input, ctx)),
