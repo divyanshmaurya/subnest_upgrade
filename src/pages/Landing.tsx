@@ -109,7 +109,7 @@ export default function Landing() {
             <Wordmark tone="onDark" />
           </a>
           <nav aria-label="Site" className="hidden items-center gap-7 text-[14px] font-semibold text-ink-100 md:flex">
-            <a href="#market" className="hover:text-white">Market</a>
+            <a href="#sourcing" className="hover:text-white">Sourcing</a>
             <a href="#product" className="hover:text-white">Product</a>
             <a href="#method" className="hover:text-white">Method</a>
             <a href="#governance" className="hover:text-white">Governance</a>
@@ -186,7 +186,7 @@ export default function Landing() {
       </section>
 
       {/* ------------------------------------------------------- market */}
-      <section id="market" className="scroll-mt-10 py-20 sm:py-24">
+      <section id="sourcing" className="scroll-mt-10 py-20 sm:py-24">
         <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
           <SectionHead
             eyebrow="Deal sourcing"
