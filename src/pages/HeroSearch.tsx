@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { buildAddressIndex, searchBuildings } from '../../shared/addressMatch';
 import { screenConversion } from '../../shared/conversionScreen';
 import { fmtDate, fmtMoneyShort, fmtPct } from '../../shared/format';
@@ -20,6 +20,7 @@ export function isEntityName(name: string | null | undefined): boolean {
 export function HeroSearch() {
   const [on, setOn] = useState(false);
   const [q, setQ] = useState('');
+  const [enter, setEnter] = useState(0);
   return (
     <div className="w-full max-w-[640px]">
       <label htmlFor="hero-search" className="sr-only">
@@ -34,6 +35,13 @@ export function HeroSearch() {
             setOn(true);
             setQ(e.target.value);
           }}
+          onKeyDown={(e) => {
+            // Enter opens the first match, so the search works from the keyboard alone.
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              setEnter((n) => n + 1);
+            }
+          }}
           placeholder="Type a Manhattan address, e.g. 75 Maiden Lane"
           autoComplete="off"
           className="h-11 min-w-0 flex-1 rounded-lg px-3 text-[15.5px] text-slate-900 outline-none placeholder:text-slate-400"
@@ -41,20 +49,26 @@ export function HeroSearch() {
       </div>
       {on && (
         <RecordsProvider>
-          <Results q={q} />
+          <Results q={q} enter={enter} />
         </RecordsProvider>
       )}
     </div>
   );
 }
 
-function Results({ q }: { q: string }) {
+function Results({ q, enter }: { q: string; enter: number }) {
   const { data, status } = useRecordsData();
   const rec = useRecords();
   const idx = useMemo(() => (data ? buildAddressIndex(data.buildings) : null), [data]);
   const [picked, setPicked] = useState<string | null>(null);
   const hits = idx && q.trim().length >= 3 ? searchBuildings(idx, q, 6) : [];
   const b = picked && data ? data.byBbl.get(picked) ?? null : null;
+  const first = hits[0]?.bbl ?? null;
+  useEffect(() => {
+    if (enter && first) setPicked(first);
+    // Only a new Enter press picks; typing alone does not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enter]);
 
   if (status === 'error') return <p className="mt-3 text-[13px] text-ink-200">The public records could not be loaded right now. Try again in a minute.</p>;
   if (!data)
