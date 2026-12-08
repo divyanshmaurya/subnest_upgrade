@@ -18,3 +18,14 @@ if (supabase) {
 
 /** Where email links and Google sign-in come back to. */
 export const authRedirect = () => `${window.location.origin}/app`;
+
+let googleCheck: Promise<boolean> | null = null;
+/** Whether Google sign-in is turned on for this Supabase project (its public settings say so). */
+export function googleSignInEnabled(): Promise<boolean> {
+  if (!url || !anonKey) return Promise.resolve(false);
+  googleCheck ??= fetch(`${url}/auth/v1/settings`, { headers: { apikey: anonKey } })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((s: { external?: { google?: boolean } } | null) => s?.external?.google === true)
+    .catch(() => false);
+  return googleCheck;
+}

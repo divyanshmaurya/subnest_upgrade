@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Wordmark } from "../components/Header";
 import { Button, cx } from "../components/ui";
 import { nameFromSession, useWorkspace } from "../state/Workspace";
-import { authRedirect, supabase } from "../lib/supabase";
+import { authRedirect, googleSignInEnabled, supabase } from "../lib/supabase";
 
 // Accounts: sign in or create one with email + password, an emailed sign-in link, or Google.
 // Also the screens around it: reset password, first-run workspace setup, load errors.
@@ -154,6 +154,15 @@ export function SignIn() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<"form" | "google" | null>(null);
+  // Show "Continue with Google" only when the Supabase project has Google turned on.
+  const [hasGoogle, setHasGoogle] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void googleSignInEnabled().then((on) => live && setHasGoogle(on));
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     document.title = `${TITLES[mode].h} — SubNest`;
@@ -289,7 +298,7 @@ export function SignIn() {
       </h2>
       <p className="mt-1.5 text-[14px] text-slate-600">{t.sub}</p>
 
-      {(mode === "signin" || mode === "signup") && (
+      {hasGoogle && (mode === "signin" || mode === "signup") && (
         <>
           <Button
             variant="secondary"
@@ -315,7 +324,7 @@ export function SignIn() {
         onSubmit={submit}
         className={cx(
           "space-y-4",
-          mode === "link" || mode === "forgot" ? "mt-7" : "",
+          mode === "link" || mode === "forgot" || !hasGoogle ? "mt-7" : "",
         )}
         noValidate
       >
