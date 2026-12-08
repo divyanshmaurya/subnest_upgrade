@@ -143,7 +143,12 @@ input[type='date'] {
   .memo {
     font-size: 10.5px;
   }
-  .memo-section {
+  .memo-section,
+  .memo table,
+  .memo tr {
     break-inside: avoid;
+  }
+  .memo a[href]::after {
+    content: ' (' attr(href) ')';
   }
 }

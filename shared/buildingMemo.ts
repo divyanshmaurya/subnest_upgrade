@@ -68,6 +68,8 @@ export interface MemoInput {
   now: string;
 }
 
+const CLASS_TEXT: Record<string, string> = { office: 'Office', retail: 'Retail', mixed_use: 'Mixed use', hotel: 'Hotel', multifamily: 'Multifamily', industrial: 'Industrial', other: 'Other' };
+
 const v = (s: string | null | undefined) => (s && s !== '—' ? s : NOT_IN_RECORD);
 const money = (n: number | null | undefined) => v(n != null && n > 0 ? fmtMoney(n) : null);
 const sf = (n: number | null | undefined) => v(n != null && n > 0 ? `${fmtInt(n)} SF` : null);
@@ -101,18 +103,25 @@ export function buildMemo(input: MemoInput): MemoModel {
 
   // ---- building
   const maxFar = Math.max(b.residFar ?? 0, b.commFar ?? 0, b.facilFar ?? 0) || null;
+  const unused = maxFar && b.builtFar != null && b.lotArea ? Math.max(0, (maxFar - b.builtFar) * b.lotArea) : null;
+  const loans = input.loans.filter((l) => l.properties.some((p) => p.bbl === b.bbl));
+  const loanProp = loans[0]?.properties.find((p) => p.bbl === b.bbl) ?? null;
   sections.push({
     id: 'building',
     title: 'Building',
     source: sourceLine(m, ['pluto']),
     facts: [
+      { label: 'Type', value: `${CLASS_TEXT[b.assetClass] ?? b.assetClass}${b.subtype ? ` (${b.subtype})` : ''}` },
       { label: 'BBL', value: `${b.bbl.slice(0, 1)}-${b.bbl.slice(1, 6)}-${b.bbl.slice(6)}` },
       { label: 'Gross SF (city record)', value: sf(b.grossSf) },
+      ...(loanProp?.rentableSf ? [{ label: 'Rentable SF (reported in the loan filing)', value: sf(loanProp.rentableSf) }] : []),
       { label: 'Year built', value: v(b.yearBuilt ? String(b.yearBuilt) : null) },
       { label: 'Floors', value: v(b.floors ? String(b.floors) : null) },
       { label: 'Building class (city)', value: v(b.bldgClass) },
       { label: 'Office / retail SF', value: `${sf(b.officeSf)} / ${sf(b.retailSf)}` },
       { label: 'Zoning', value: v(b.zoning) },
+      { label: 'Lot area', value: sf(b.lotArea) },
+      { label: 'Unused floor area', value: v(unused == null ? null : unused < 1 ? 'None (built FAR at or above the largest allowed)' : `${fmtInt(Math.round(unused))} SF`) },
       { label: 'Built FAR / largest allowed', value: v(b.builtFar != null && maxFar ? `${b.builtFar} / ${maxFar}` : null) },
       { label: 'Assessed value (city)', value: money(b.assessedTotal) },
       { label: 'Landmark / historic district', value: [b.landmark, b.historicDistrict].filter(Boolean).join(' · ') || 'Neither' },
@@ -134,12 +143,17 @@ export function buildMemo(input: MemoInput): MemoModel {
       source: sourceLine(m, docs.length ? ['pluto', 'acris'] : ['pluto']),
       facts: [
         { label: 'Owner as recorded', value: v(b.owner) },
-        { label: 'Last recorded deed', value: lastDeed ? `${fmtDate(lastDeed.recordedOn ?? lastDeed.documentDate)}, ${lastDeed.amount ? fmtMoney(lastDeed.amount) : 'no amount recorded'}` : NOT_IN_RECORD },
+        {
+          label: 'Last recorded sale',
+          value: lastDeed
+            ? `${fmtDate(lastDeed.recordedOn ?? lastDeed.documentDate)}, ${lastDeed.amount ? fmtMoney(lastDeed.amount) : 'no amount recorded'}${lastDeed.amount && b.grossSf ? `, ${fmtMoney(Math.round(lastDeed.amount / b.grossSf))} per gross SF` : ''}`
+            : NOT_IN_RECORD,
+        },
       ],
       table: mortgages.length
         ? {
-            columns: ['Recorded', 'Document', 'Amount'],
-            rows: mortgages.map((d) => [fmtDate(d.recordedOn ?? d.documentDate), d.docLabel, d.amount ? fmtMoney(d.amount) : 'No amount recorded']),
+            columns: ['Recorded', 'Amount', 'Lender (as recorded)', 'Document type'],
+            rows: mortgages.map((d) => [fmtDate(d.recordedOn ?? d.documentDate), d.amount ? fmtMoney(d.amount) : 'No amount recorded', d.party2.slice(0, 2).join('; ') || NOT_IN_RECORD, d.docLabel]),
           }
         : undefined,
       lines: mortgages.length ? ['Recorded mortgages do not state a maturity date.'] : ['No mortgage in the snapshot (it holds large documents from recent years only).'],
@@ -147,7 +161,6 @@ export function buildMemo(input: MemoInput): MemoModel {
   }
 
   // ---- securitized loan
-  const loans = input.loans.filter((l) => l.properties.some((p) => p.bbl === b.bbl));
   if (loans.length) {
     used.add('sec');
     const l = loans[0];
@@ -161,7 +174,8 @@ export function buildMemo(input: MemoInput): MemoModel {
         { label: 'Balance in this trust', value: v(l.balance != null ? fmtMoneyShort(l.balance) : null) },
         { label: 'Rate', value: v(l.rate != null ? `${(l.rate * 100).toFixed(2)}%` : null) },
         { label: 'Maturity', value: v(l.maturity ? fmtDate(l.maturity) : null) },
-        { label: 'Payment status', value: v(l.paymentStatusLabel ?? l.paymentStatus) },
+        { label: 'Servicer status', value: `${v(l.paymentStatusLabel ?? l.paymentStatus)}${l.specialServicingDate ? `; special servicing since ${fmtDate(l.specialServicingDate)}` : '; no special servicing transfer reported'}` },
+        { label: 'Largest tenant (reported)', value: v(p?.tenants[0] ? `${p.tenants[0].name}${p.tenants[0].leaseEnd ? `, lease ends ${fmtDate(p.tenants[0].leaseEnd)}` : ''}` : null) },
         { label: 'Occupancy (reported)', value: v(p?.occupancy != null ? `${Math.round(p.occupancy * 100)}%` : null) },
         { label: 'Coverage (DSCR)', value: v(p?.dscr != null ? `${p.dscr.toFixed(2)}x` : null) },
         { label: 'Reporting period ending', value: v(l.periodEnd ? fmtDate(l.periodEnd) : null) },
@@ -241,6 +255,7 @@ export function buildMemo(input: MemoInput): MemoModel {
     ],
     table: signalRows.length ? { columns: ['Signal', 'Points', 'Fact', 'Source and date'], rows: signalRows } : undefined,
     lines: [
+      `Conversion factor scores: ${conv.factors.map((f) => `${f.label} ${f.points}/${f.max} (${f.value})`).join('; ')}.`,
       ...(scored.skipped.length ? [`Left out because their source has not loaded: ${scored.skipped.map((s) => s.label).join(', ')}.`] : []),
       'Screening rule. Confirm with counsel.',
     ],
