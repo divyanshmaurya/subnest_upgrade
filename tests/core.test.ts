@@ -122,8 +122,20 @@ describe('extractMemo via Gemini', () => {
       fetchImpl: fetchImpl as unknown as typeof fetch,
     });
     expect(r.status).toBe(502);
+    expect(r.body.error).toBe('AI request failed (INTERNAL)');
     expect(log).toHaveBeenCalled();
     for (const call of log.mock.calls) expect(String(call[0])).not.toContain('SECRET');
+  });
+
+  it('keeps 503 from the model so the client retries, and names a rejected key', async () => {
+    const busy = vi.fn(async () => new Response(JSON.stringify({ error: { status: 'UNAVAILABLE' } }), { status: 503 }));
+    const r1 = await handleAIRequest(post({ task: 'extractMemo', input: { text: 'doc' } }), ENV, { ...fresh(), fetchImpl: busy as unknown as typeof fetch });
+    expect(r1.status).toBe(503);
+    const denied = vi.fn(async () => new Response(JSON.stringify({ error: { status: 'PERMISSION_DENIED', message: 'echo SECRET' } }), { status: 403 }));
+    const r2 = await handleAIRequest(post({ task: 'extractMemo', input: { text: 'doc' } }), ENV, { ...fresh(), fetchImpl: denied as unknown as typeof fetch });
+    expect(r2.status).toBe(502);
+    expect(r2.body.error).toBe('AI request failed (PERMISSION_DENIED)');
+    expect(r2.body.error).not.toContain('SECRET');
   });
 
   it('treats a truncated answer as unusable', async () => {

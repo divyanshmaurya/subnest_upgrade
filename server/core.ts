@@ -136,7 +136,11 @@ export async function handleAIRequest(req: AIRequest, env: AIEnv, deps: AIDeps =
     if (err instanceof TaskInputError) return reply(400, { ok: false, error: err.message });
     if (err instanceof GeminiError) {
       log(`[ai] task=${task} error=upstream code=${err.code} status=${err.status} ms=${ms}`);
-      return reply(err.status === 429 ? 429 : 502, { ok: false, error: 'AI request failed' });
+      // Pass Google's status name (an enum such as PERMISSION_DENIED, never its message) so a
+      // failure can be diagnosed from the browser. 429 and 503 keep their status: the client retries those.
+      const code = /^[A-Z0-9_]{1,40}$/.test(err.code) ? err.code : `HTTP_${err.status}`;
+      const status = err.status === 429 || err.status === 503 ? err.status : 502;
+      return reply(status, { ok: false, error: `AI request failed (${code})` });
     }
     // fetch() rejects with a TypeError when the AI host can't be reached (DNS, refused, reset).
     if (err instanceof TypeError && /fetch failed|network|ECONNREFUSED|ENOTFOUND/i.test(`${err.message} ${String((err as { cause?: unknown }).cause ?? '')}`)) {
