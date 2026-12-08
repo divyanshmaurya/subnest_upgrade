@@ -391,7 +391,7 @@ function IngestReport({ marketId }: { marketId: MarketId }) {
         ))}
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+      <div className="mt-5 grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         <div>
           <div className="flex items-center justify-between gap-2">
             <h4 className="text-[13.5px] font-bold text-slate-900">A duplicate, before and after</h4>
@@ -591,7 +591,7 @@ function SqlConsole() {
 function AddingAMarket() {
   return (
     <Card title="Adding a market" subtitle="The schema is global: a new city is configuration and a feed, not new code.">
-      <div className="grid gap-4 md:grid-cols-[1.2fr_1fr]">
+      <div className="grid gap-4 md:grid-cols-[1.2fr_1fr] [&>*]:min-w-0">
         <ol className="space-y-2.5 text-[13px] text-slate-700">
           <li>
             <span className="font-semibold text-slate-900">1. One row in markets</span> with its currency and area unit.

@@ -45,7 +45,9 @@ export function MarketMap({ ds, rows, selectedId, onSelect, units, layer, heat, 
   const dots = useRef<L.LayerGroup | null>(null);
   const outlines = useRef<L.LayerGroup | null>(null);
   const renderer = useRef<L.Canvas | null>(null);
+  const outlineRenderer = useRef<L.Canvas | null>(null);
   const [offline, setOffline] = useState(false);
+  const [keyOpen, setKeyOpen] = useState(() => typeof window === "undefined" || window.innerWidth >= 640);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
 
@@ -54,6 +56,9 @@ export function MarketMap({ ds, rows, selectedId, onSelect, units, layer, heat, 
     if (!el.current) return;
     const m = L.map(el.current, { center: ds.market.center, zoom: ds.market.zoom, preferCanvas: true, zoomControl: true, attributionControl: true });
     renderer.current = L.canvas({ padding: 0.3 });
+    // Offline outlines get their own pane and canvas, under the listing dots (overlayPane is 400).
+    m.createPane('outlines').style.zIndex = '350';
+    outlineRenderer.current = L.canvas({ padding: 0.3, pane: 'outlines' });
     let errors = 0;
     const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 18,
@@ -93,11 +98,10 @@ export function MarketMap({ ds, rows, selectedId, onSelect, units, layer, heat, 
     }
     const shapes = ds.id === 'nyc' ? NYC_OUTLINES : LONDON_OUTLINES;
     for (const s of shapes) {
-      L.polygon(s.rings, { color: '#9d968a', weight: 1.2, fillColor: '#f0ede6', fillOpacity: 1, interactive: false }).addTo(g);
+      L.polygon(s.rings, { color: '#9d968a', weight: 1.2, fillColor: '#f0ede6', fillOpacity: 1, interactive: false, pane: 'outlines', renderer: outlineRenderer.current! }).addTo(g);
     }
-    if (ds.id === 'london') L.polyline(THAMES, { color: '#8fb3c9', weight: 4, interactive: false }).addTo(g);
+    if (ds.id === 'london') L.polyline(THAMES, { color: '#8fb3c9', weight: 4, interactive: false, pane: 'outlines', renderer: outlineRenderer.current! }).addTo(g);
     g.addTo(m);
-    g.eachLayer((l) => (l as L.Path).bringToBack?.());
   }, [offline, ds.id]);
 
   // Dots or heat.
@@ -178,28 +182,39 @@ export function MarketMap({ ds, rows, selectedId, onSelect, units, layer, heat, 
           Map tiles offline · showing bundled outlines
         </div>
       )}
-      {layer === 'dots' ? (
-        <div className="absolute bottom-6 left-2 z-[500] rounded-lg bg-white/95 px-2.5 py-2 text-[11px] shadow ring-1 ring-slate-200">
-          <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
-            {ASSET_CLASSES.map((c) => (
-              <span key={c} className="flex items-center gap-1.5 text-slate-700">
-                <span className="h-2.5 w-2.5 rounded-full ring-1 ring-white" style={{ background: CLASS_COLOR[c] }} />
-                {ASSET_LABEL[c]}
-              </span>
-            ))}
-          </div>
-          <div className="mt-1 text-slate-500">Dot size = asking price</div>
-        </div>
+      {!keyOpen ? (
+        <button type="button" onClick={() => setKeyOpen(true)} className="absolute bottom-6 left-2 z-[500] rounded-lg bg-white/95 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 shadow ring-1 ring-slate-200">
+          Key
+        </button>
       ) : (
-        <div className="absolute bottom-6 left-2 z-[500] rounded-lg bg-white/95 px-2.5 py-2 text-[11px] shadow ring-1 ring-slate-200">
-          <div className="text-slate-700">{heatMetric === 'ppa' ? 'Median asking price per area' : 'Median sale cap rate (12 months)'}</div>
-          <div className="mt-1 flex items-center gap-1">
-            <span className="text-slate-500">Low</span>
-            {RAMP.map((c) => (
-              <span key={c} className={cx('h-2.5 w-4')} style={{ background: c }} />
-            ))}
-            <span className="text-slate-500">High</span>
-          </div>
+        <div className="absolute bottom-6 left-2 z-[500]">
+          <button type="button" aria-label="Hide the key" onClick={() => setKeyOpen(false)} className="absolute -top-2 -right-2 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[11px] text-slate-500 shadow ring-1 ring-slate-200 hover:text-slate-900">
+            ×
+          </button>
+          {layer === 'dots' ? (
+            <div className="rounded-lg bg-white/95 px-2.5 py-2 text-[11px] shadow ring-1 ring-slate-200">
+              <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
+                {ASSET_CLASSES.map((c) => (
+                  <span key={c} className="flex items-center gap-1.5 text-slate-700">
+                    <span className="h-2.5 w-2.5 rounded-full ring-1 ring-white" style={{ background: CLASS_COLOR[c] }} />
+                    {ASSET_LABEL[c]}
+                  </span>
+                ))}
+              </div>
+              <div className="mt-1 text-slate-500">Dot size = asking price</div>
+            </div>
+          ) : (
+            <div className="rounded-lg bg-white/95 px-2.5 py-2 text-[11px] shadow ring-1 ring-slate-200">
+              <div className="text-slate-700">{heatMetric === 'ppa' ? 'Median asking price per area' : 'Median sale cap rate (12 months)'}</div>
+              <div className="mt-1 flex items-center gap-1">
+                <span className="text-slate-500">Low</span>
+                {RAMP.map((c) => (
+                  <span key={c} className={cx('h-2.5 w-4')} style={{ background: c }} />
+                ))}
+                <span className="text-slate-500">High</span>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

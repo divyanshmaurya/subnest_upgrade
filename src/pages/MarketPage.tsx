@@ -397,7 +397,7 @@ function ListingTable({
   onMore: () => void;
 }) {
   return (
-    <div className="min-w-0 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200 2xl:max-h-[640px] 2xl:overflow-y-auto">
+    <div className="min-w-0 overflow-x-auto rounded-xl bg-white ring-1 ring-slate-200 2xl:max-h-[640px] 2xl:overflow-y-auto">
       <table className="w-full text-[12.5px]">
         <thead className="sticky top-0 z-[1] bg-slate-50">
           <tr className="border-b border-slate-200 text-left text-[11px] tracking-[0.04em] text-slate-500 uppercase">

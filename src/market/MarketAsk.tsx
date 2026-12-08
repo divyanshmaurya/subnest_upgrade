@@ -87,8 +87,14 @@ export function MarketAsk({ current, onApply }: { current: ListingFilter; onAppl
 
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         <span className="text-[11.5px] text-slate-500">Try:</span>
-        {suggestions.map((q) => (
-          <button key={q.text} type="button" disabled={busy} onClick={() => void run(q.text)} className="rounded-full bg-slate-100 px-2.5 py-1 text-[12px] text-slate-700 hover:bg-ink-50 hover:text-ink-800 disabled:opacity-50">
+        {suggestions.map((q, i) => (
+          <button
+            key={q.text}
+            type="button"
+            disabled={busy}
+            onClick={() => void run(q.text)}
+            className={cx('rounded-full bg-slate-100 px-2.5 py-1 text-left text-[12px] text-slate-700 hover:bg-ink-50 hover:text-ink-800 disabled:opacity-50', i >= 3 && 'hidden sm:inline-block')}
+          >
             {q.text}
           </button>
         ))}
