@@ -125,3 +125,8 @@ input[type='date'] {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(300%); }
 }
+
+/* Map tiles: muted so the building dots carry the color. */
+.subnest-tiles {
+  filter: grayscale(1) brightness(1.06) contrast(0.92);
+}

@@ -32,9 +32,11 @@ export function RecordsMap({ points, selectedId, onSelect, legend }: { points: M
     const m = L.map(el.current, { center: CENTER, zoom: 13, preferCanvas: true });
     renderer.current = L.canvas({ padding: 0.3 });
     let errors = 0;
-    const tiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+    // OpenStreetMap's standard tiles: no key needed (the CARTO basemaps now require one). Greyed in CSS so the dots read.
+    const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors &copy; CARTO',
+      className: 'subnest-tiles',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors',
     });
     tiles.on('tileerror', () => ++errors >= 3 && setOffline(true));
     tiles.on('tileload', () => {
@@ -112,7 +114,7 @@ export function RecordsMap({ points, selectedId, onSelect, legend }: { points: M
   }, [points, selectedId, zoom]);
 
   return (
-    <div className="relative h-full overflow-hidden rounded-xl ring-1 ring-slate-200">
+    <div className="relative isolate h-full overflow-hidden rounded-xl ring-1 ring-slate-200">
       <div ref={el} className="h-full w-full bg-stone-100" role="application" aria-label="Map of buildings. Use the table for keyboard access." />
       {legend && legend.length > 0 && (
         <div className="pointer-events-none absolute bottom-2 left-2 z-[500] flex flex-wrap gap-x-3 gap-y-1 rounded-md bg-white/90 px-2 py-1 text-[11px] text-slate-700 shadow-sm ring-1 ring-slate-200">
