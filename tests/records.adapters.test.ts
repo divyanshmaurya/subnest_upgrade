@@ -5,7 +5,16 @@ import { describe, expect, it } from 'vitest';
 import { buildDocuments, classifyControlCodes, type ControlCode } from '../shared/records/acris.js';
 import { isoDate, num, pos } from '../shared/records/adapter.js';
 import { benchmarkColumns, normalizeBenchmarking, splitBbls } from '../shared/records/benchmarking.js';
-import { normalizeCharges, type ChargeGroup } from '../shared/records/charges.js';
+import {
+  CHARGES_BATCH,
+  ChargesIncomplete,
+  chargesBatchQuery,
+  fetchChargeBatches,
+  lotBatches,
+  normalizeCharges,
+  resumeFrom,
+  type ChargeGroup,
+} from '../shared/records/charges.js';
 import { normalizeFacades, normalizeViolations, type EcbGroup } from '../shared/records/facades.js';
 import { isResidentialOccupancy, normalizeBis, normalizeDobNow, onePerJob } from '../shared/records/filings.js';
 import { normalizeHousing } from '../shared/records/housing.js';
@@ -14,6 +23,7 @@ import { nearestSubmarket, normalizePluto, submarketCentroids, validateBuildings
 import { mapBuildingClass } from '../shared/records/plutoClasses.js';
 import { parseSofr, parseTreasuryCsv } from '../shared/records/rates.js';
 import { matchAcris, normalizeSales } from '../shared/records/sales.js';
+import { socrataUrl } from '../shared/records/socrata.js';
 import { normalizeStorefronts } from '../shared/records/storefronts.js';
 import type { Building, IngestIssue, RecordedDocument } from '../shared/records/types.js';
 
@@ -230,6 +240,77 @@ describe('liens, facades, violations, storefronts, charges, sales', () => {
     const { rows, extract } = normalizeCharges(groups, new Set(['1000020001', '1000041002']));
     expect(extract).toBe('2026-11-15');
     expect(rows).toEqual([{ bbl: '1000020001', pastDue: 147695.53, extractDate: '2026-11-15', paymentPlan: false }]);
+  });
+
+  it('charges: the newest extract from max(extractdt) wins even when no lot qualifies in it', () => {
+    const { rows, extract } = normalizeCharges(fx<ChargeGroup[]>('charges.json'), new Set(['1000041002']), '2027-02-15T00:00:00.000');
+    expect(extract).toBe('2027-02-15');
+    expect(rows).toEqual([]);
+  });
+
+  it('charges: exact parid IN batches, no extractdt literal (it forces a scan), threshold in having', () => {
+    const q = chargesBatchQuery(['1000020001', "1000041001'"]);
+    expect(q.where).toBe("parid IN ('1000020001','1000041001''') AND due_date < extractdt AND sum_bal > 0");
+    expect(q.group).toBe('parid, extractdt');
+    expect(q.having).toBe('sum(sum_bal) >= 50000');
+    expect(q.limit).toBe(200);
+    const url = decodeURIComponent(socrataUrl('https://x.test', 'scjx-j6np', q));
+    expect(url).not.toMatch(/starts_with|extractdt\s*(=|>|<)\s*'/);
+    // A full batch of 10-digit lots stays at the URL length that worked live (800 lots); 1,000 was refused.
+    const full = chargesBatchQuery(Array.from({ length: CHARGES_BATCH }, (_, i) => String(1000000000 + i)));
+    expect(CHARGES_BATCH).toBeLessThanOrEqual(800);
+    expect(socrataUrl('https://data.cityofnewyork.us', 'scjx-j6np', full).length).toBeLessThan(16_000);
+    const batches = lotBatches(['3', '1', '2', '1', '5', '4'], 2);
+    expect(batches).toEqual([['1', '2'], ['3', '4'], ['5']]);
+  });
+
+  it('charges: batches run one at a time and merge; a timed-out batch is split; deadline and failures keep progress', async () => {
+    const real = fx<ChargeGroup[]>('charges.json');
+    const lots = ['1000020001', '1000041001', '1000041002', '1000050001'];
+    const calls: number[] = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const run = async (b: string[]) => {
+      calls.push(b.length);
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((r) => setTimeout(r, 1));
+      inFlight--;
+      if (b.length > 2) throw Object.assign(new Error('The operation was aborted'), { name: 'AbortError' });
+      return real.filter((g) => b.includes(g.parid));
+    };
+    const later = Date.now() + 60_000;
+    const groups = await fetchChargeBatches(lotBatches(lots, 4), run, { stopAt: later, minBatch: 1 });
+    expect(calls).toEqual([4, 2, 2]);
+    expect(maxInFlight).toBe(1);
+    expect(groups.map((g) => g.parid).sort()).toEqual(['1000020001', '1000041001', '1000041002']);
+    const { rows } = normalizeCharges(groups, new Set(lots), '2026-11-15T00:00:00.000');
+    expect(rows.map((r) => r.bbl)).toEqual(['1000020001']);
+
+    // At the minimum batch size a timeout is an error (with progress), not an endless split.
+    const twoBatches = [lots.slice(0, 2), lots.slice(0, 4)];
+    const failed = await fetchChargeBatches(twoBatches, run, { stopAt: later, minBatch: 4 }).catch((e: unknown) => e);
+    expect(failed).toBeInstanceOf(ChargesIncomplete);
+    expect((failed as ChargesIncomplete).done).toBe(1);
+    expect((failed as ChargesIncomplete).groups.map((g) => g.parid)).toEqual(['1000020001', '1000041001']);
+    const late = await fetchChargeBatches(twoBatches, run, { stopAt: Date.now() - 1 }).catch((e: unknown) => e);
+    expect((late as ChargesIncomplete).done).toBe(0);
+    expect((late as Error).message).toMatch(/Paused/);
+
+    // The next run continues after the finished batches.
+    calls.length = 0;
+    const resumed = await fetchChargeBatches(lotBatches(lots, 2), run, { stopAt: later, resume: { done: 1, groups: [real[0]] } });
+    expect(calls).toEqual([2]);
+    expect(resumed.map((g) => g.parid).sort()).toEqual(['1000020001', '1000041002']);
+  });
+
+  it('charges: resume progress only for the same data version and extract', () => {
+    const progress = { version: 'v1|snap', extract: '2026-11-15T00:00:00.000', done: 3, groups: [] };
+    expect(resumeFrom({ progress }, 'v1|snap', '2026-11-15T00:00:00.000')).toEqual(progress);
+    expect(resumeFrom({ progress }, 'v2|snap', '2026-11-15T00:00:00.000')).toBeNull();
+    expect(resumeFrom({ progress }, 'v1|snap', '2027-02-15T00:00:00.000')).toBeNull();
+    expect(resumeFrom({ timedOutVersion: 'v1|snap' }, 'v1|snap', '2026-11-15T00:00:00.000')).toBeNull();
+    expect(resumeFrom(null, 'v1|snap', '2026-11-15T00:00:00.000')).toBeNull();
   });
 
   it('sales: snapshot lots, $1M+, ACRIS match by lot, date and amount', () => {
