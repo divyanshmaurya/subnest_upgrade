@@ -93,6 +93,15 @@ npm run build
 
 The Gemini key is read only by the serverless function in `api/ai.ts`. It is never sent to the browser and is not in the repo.
 
+## Deploy on AWS (Amplify)
+
+The repo also deploys to AWS Amplify Hosting: `amplify.yml` deploys the backend in `amplify/` (the AI endpoint as a Node 22 Lambda with a function URL, tagged `Project=SubNest`), writes its URL into the build as `VITE_AI_URL`, and builds the site. Every push to `main` redeploys both.
+
+1. In the AWS console, **Amplify → Create new app → GitHub**, pick `divyanshmaurya/subnest_upgrade`, branch `main`. Name the app `subnest`. Amplify reads `amplify.yml`; let it create its default service role.
+2. **Hosting → Secrets**: add `GEMINI_API_KEY`. **Hosting → Environment variables**: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `ALLOWED_ORIGINS=https://subnest.ai,https://www.subnest.ai`, and optionally `VITE_SALES_EMAIL`, `GEMINI_MODEL`, `GEMINI_TTS_MODEL`.
+3. **Hosting → Rewrites and redirects**: `/app/<*>`, `/terms` and `/privacy` → `/index.html` (200, rewrite).
+4. **Hosting → Custom domains**: add `subnest.ai` and follow the DNS records Amplify shows. Add `https://subnest.ai/app` to Supabase's redirect URLs (already there if you followed the steps above).
+
 ## How the AI call works
 
 - The browser calls one function, `askAI({ task, input })` (`src/lib/askAI.ts`), which POSTs to `/api/ai`.
@@ -109,6 +118,7 @@ A 3-minute Market walkthrough and a 5-minute Deal Desk walkthrough are in [DEMO.
 
 ```
 api/ai.ts            Vercel function (thin adapter)
+amplify/             AWS Amplify backend: the same AI handler as a Lambda with a function URL
 server/              AI handler, session check, guards, Gemini client, prompts, Ask tool loop, voice
 supabase/schema.sql  Workspace tables, row-level security and team functions
 shared/              Calculators, returns model, market data and scoring, tools, grounding checks, Excel writer, formatting (used by browser and server)

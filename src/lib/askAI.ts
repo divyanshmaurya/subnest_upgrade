@@ -14,6 +14,9 @@ interface ModeState {
   model: string | null;
 }
 
+/** /api/ai on Vercel and in development; the Lambda function URL on AWS (set at build time). */
+const AI_URL = (import.meta.env.VITE_AI_URL as string | undefined)?.trim() || '/api/ai';
+
 let state: ModeState = { status: 'checking', model: null };
 const listeners = new Set<() => void>();
 let pingPromise: Promise<void> | null = null;
@@ -75,7 +78,7 @@ async function callApi<K extends AITask>(task: K, input: TaskInput<K>, timeoutMs
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const token = await tokenGetter().catch(() => null);
-    const res = await fetch('/api/ai', {
+    const res = await fetch(AI_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify({ task, input }),

@@ -12,3 +12,7 @@ coverage
 node_modules/.tmp
 .claude
 db/seed.sql
+
+# AWS Amplify
+.amplify
+amplify_outputs*
