@@ -138,10 +138,18 @@ describe('runOrder', () => {
     expect(runOrder(SOURCES, null).map((s) => s.id)).toEqual(SOURCES.map((s) => s.id));
   });
   it('puts sources that failed last run at the end, PLUTO still first', () => {
-    const ids = runOrder(SOURCES, { sources: [{ id: 'acris', state: 'failed' }, { id: 'pluto', state: 'failed' }, { id: 'sec', state: 'deferred' }] }).map((s) => s.id);
+    const ids = runOrder(SOURCES, {
+      sources: [
+        { id: 'acris', state: 'failed', note: 'HTTP 503: {"message":"Service unavailable"}' },
+        { id: 'pluto', state: 'failed', note: 'HTTP 503' },
+        { id: 'sec', state: 'failed', note: 'The source came back empty' },
+      ],
+    }).map((s) => s.id);
     expect(ids[0]).toBe('pluto');
     expect(ids[ids.length - 1]).toBe('acris');
     expect(ids.indexOf('sec')).toBeLessThan(ids.indexOf('acris'));
+    // A failure that was not the publisher being down keeps the table order.
+    expect(ids.indexOf('sec')).toBe(SOURCES.findIndex((s) => s.id === 'sec') - 1);
     expect(ids.length).toBe(SOURCES.length);
   });
 });

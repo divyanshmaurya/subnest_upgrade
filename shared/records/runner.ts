@@ -59,11 +59,13 @@ export const SOURCES: SourceAdapter<any, any>[] = [
 
 /**
  * This run's order: PLUTO first (the others match against its buildings), then the table order,
- * except that sources that failed in the previous run go last, so one publisher that is down
+ * except that sources whose publisher was down or timed out in the previous run go last, so one publisher that is down
  * (and retried until the budget runs out) never keeps the sources after it from loading.
  */
-export function runOrder<T extends { id: string }>(sources: T[], lastRun: { sources: { id: string; state: string }[] } | null | undefined): T[] {
-  const failed = new Set((lastRun?.sources ?? []).filter((s) => s.state === 'failed').map((s) => s.id));
+export function runOrder<T extends { id: string }>(sources: T[], lastRun: { sources: { id: string; state: string; note?: string | null }[] } | null | undefined): T[] {
+  // Only a publisher that was down or slow goes last; a source that ran out of time keeps its place.
+  const down = /HTTP [45]\d\d|timed? ?out|timeout|ECONN|ENOTFOUND|fetch failed|socket/i;
+  const failed = new Set((lastRun?.sources ?? []).filter((s) => s.state === 'failed' && down.test(s.note ?? '')).map((s) => s.id));
   const rank = (s: T, i: number) => (s.id === 'pluto' ? -1 : failed.has(s.id) ? SOURCES.length + i : i);
   return sources.map((s, i) => ({ s, r: rank(s, i) })).sort((a, b) => a.r - b.r).map((x) => x.s);
 }
@@ -318,6 +320,22 @@ export async function runSync(opts: RunSyncOptions): Promise<RunSyncResult> {
         const raw = await adapter.fetch(ctx, check);
         const norm = await adapter.normalize(raw, ctx, check);
         const rows = adapter.validate(norm.rows, ctx);
+
+        // A resumable first load that has found nothing yet: keep its place for the next run.
+        if (rows.length === 0 && norm.partial) {
+          if (stateStorage) {
+            await stateStorage.put(`state/${adapter.id}.json`, JSON.stringify({ ...(norm.cursor ?? {}), version: check.version, savedAt: now().toISOString() }), {
+              contentType: JSON_TYPE,
+              cacheControl: 'no-store',
+            });
+          }
+          const note = norm.note ?? 'First load in progress; resumes next run';
+          if (!base.file) setEntry({ ...base, state: 'not_loaded', note, lastCheck: checkedAt });
+          issues.set(adapter.id, sourceIssues);
+          record('deferred', base.rows, note);
+          log(`${adapter.id}: in progress, nothing yet (${note})`);
+          continue;
+        }
 
         // Count check: empty, or more than 20% away from the last sync, keeps the previous file.
         const prevRows = prev?.state === 'loaded' ? prev.rows : 0;
