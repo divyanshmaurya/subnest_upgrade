@@ -1,6 +1,40 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { execSync } from 'node:child_process';
+
+/**
+ * Build stamp: writes version.json into the site root so anyone can see which commit a host is
+ * serving, who built it and which public AWS addresses it was given. Calls nothing outside.
+ */
+function buildStamp(): Plugin {
+  return {
+    name: 'subnest-build-stamp',
+    apply: 'build',
+    generateBundle() {
+      const env = process.env;
+      let commit = env.AWS_COMMIT_ID || env.VERCEL_GIT_COMMIT_SHA || '';
+      if (!commit || commit === 'HEAD') {
+        try {
+          commit = execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+        } catch {
+          commit = 'unknown';
+        }
+      }
+      const host = env.AWS_APP_ID ? 'aws-amplify' : env.VERCEL ? 'vercel' : 'local';
+      const stamp = {
+        commit,
+        builtAt: new Date().toISOString(),
+        host,
+        branch: env.AWS_BRANCH || env.VERCEL_GIT_COMMIT_REF || null,
+        aiUrl: env.VITE_AI_URL || null,
+        recordsUrl: env.VITE_RECORDS_URL || null,
+        recordsProxyUrl: env.VITE_RECORDS_PROXY_URL || null,
+      };
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify(stamp, null, 2) + '\n' });
+    },
+  };
+}
 
 /**
  * Serves POST /api/ai during `npm run dev` with the same framework-agnostic handler that
@@ -47,7 +81,7 @@ function devApi(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), devApi()],
+  plugins: [react(), tailwindcss(), devApi(), buildStamp()],
   // PGlite ships its own WebAssembly and data files; pre-bundling would break their URLs.
   optimizeDeps: { exclude: ['@electric-sql/pglite'] },
 });
