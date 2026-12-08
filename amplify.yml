@@ -16,6 +16,8 @@ frontend:
         - nvm install 22 && nvm use 22
         # The AI function's URL, from the backend just deployed, is baked into the site.
         - export VITE_AI_URL=$(node -e "console.log(require('./amplify_outputs.json').custom?.aiUrl ?? '')")
+        # The public-records data address (CloudFront in front of the sync's S3 bucket).
+        - export VITE_RECORDS_URL=$(node -e "console.log(require('./amplify_outputs.json').custom?.recordsUrl ?? '')")
         - npm run build
   artifacts:
     baseDirectory: dist
