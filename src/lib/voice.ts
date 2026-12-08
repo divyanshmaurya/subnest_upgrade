@@ -3,8 +3,8 @@
 //   pause in speech (simple level-based voice activity detection), or at a hard limit.
 // - playWav(): plays the WAV the speak task returns, through one shared AudioContext that is
 //   unlocked on the click that starts voice chat (so Safari lets later replies play).
-// - speakWithBrowser() / browserRecognizer(): the browser's own speech engines, used in Demo
-//   mode and as a fallback when Gemini speech is unavailable.
+// - speakWithBrowser() / browserRecognizer(): the browser's own speech engines, used as a
+//   fallback when Gemini speech is unavailable (a female US-English voice where one exists).
 
 const TARGET_RATE = 16_000;
 
@@ -12,6 +12,8 @@ let sharedCtx: AudioContext | null = null;
 
 /** Call from a click handler: creates or resumes the shared AudioContext. */
 export function unlockAudio(): AudioContext | null {
+  // Chrome loads system voices lazily; asking early means they're ready for the first reply.
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.getVoices();
   try {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return null;
@@ -237,12 +239,34 @@ export function canSpeakWithBrowser(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window;
 }
 
-export function speakWithBrowser(text: string, lang?: string): Playback {
+// Female US-English system voices, best first (macOS/iOS, Chrome, Windows/Edge).
+const PREFERRED_VOICES = [
+  /Microsoft (Aria|Jenny|Ava|Emma) Online/i,
+  /^Google US English$/i,
+  /^(Samantha|Ava|Allison|Susan|Zoe|Nicky)( \(.*\))?$/i,
+  /Microsoft (Zira|Aria|Jenny)/i,
+];
+const MALE = /\b(male|David|Mark|Guy|Alex|Daniel|Fred|Tom|Aaron|Arthur|Eddy|Reed|Rocko|Ralph|Albert|Junior)\b/i;
+
+/** The best female American English voice the browser has, or null. */
+export function pickBrowserVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
+  const us = voices.filter((v) => /^en[-_]US$/i.test(v.lang));
+  for (const re of PREFERRED_VOICES) {
+    const hit = us.find((v) => re.test(v.name)) ?? voices.find((v) => re.test(v.name) && /^en/i.test(v.lang));
+    if (hit) return hit;
+  }
+  return us.find((v) => /female/i.test(v.name)) ?? us.find((v) => !MALE.test(v.name)) ?? null;
+}
+
+export function speakWithBrowser(text: string): Playback {
   const synth = window.speechSynthesis;
   synth.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  if (lang) u.lang = lang;
-  u.rate = 1.03;
+  u.lang = 'en-US';
+  const voice = pickBrowserVoice(synth.getVoices());
+  if (voice) u.voice = voice;
+  u.rate = 1.0;
+  u.pitch = 1.0;
   let end!: () => void;
   const done = new Promise<void>((r) => (end = r));
   u.onend = () => end();
@@ -278,7 +302,7 @@ export function canRecognizeWithBrowser(): boolean {
   return typeof window !== 'undefined' && !!recognitionCtor();
 }
 
-/** One utterance through the browser's speech recognizer (Demo mode). */
+/** One utterance through the browser's speech recognizer (fallback when AI is unavailable). */
 export function browserRecognizer(onInterim?: (t: string) => void): { result: Promise<string>; stop: () => void; cancel: () => void } {
   const Ctor = recognitionCtor();
   if (!Ctor) return { result: Promise.reject(new Error('Speech recognition is not supported in this browser')), stop: () => {}, cancel: () => {} };

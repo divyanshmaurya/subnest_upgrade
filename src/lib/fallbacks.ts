@@ -48,7 +48,7 @@ const handlers: { [K in AITask]?: Handler<K> } = {
     const scripted = scriptedAnswer(input);
     return scripted
       ? { data: scripted, note: 'scripted answer from the same tools and data' }
-      : { data: unscriptedAnswer(), note: 'a notice: free-form questions need Live AI' };
+      : { data: unscriptedAnswer(), note: 'a notice: free-form questions need the AI service' };
   },
   chat: (input) => chatFallback(input),
   parseMarketQuery: (input) => {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { setPreferDemo, useAIMode } from '../lib/askAI';
+import { useAIMode } from '../lib/askAI';
 import { cx } from './ui';
-import { USERS, WORKSPACE_NAME, useWorkspace } from '../state/Workspace';
+import { useWorkspace } from '../state/Workspace';
 
 export function Logo({ className = 'h-8 w-8', tone = 'dark' }: { className?: string; tone?: 'dark' | 'light' }) {
   const bg = tone === 'dark' ? '#1b3e33' : '#f0ede6';
@@ -30,90 +30,27 @@ export function Wordmark({ size = 'md', tone = 'onLight' }: { size?: 'md' | 'lg'
 
 type Tint = 'light' | 'dark';
 
+/** AI status. No switch: when the AI service is down, features use their built-in fallback. */
 export function ModeBadge({ tint = 'light' }: { tint?: Tint }) {
   const mode = useAIMode();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDoc = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('pointerdown', onDoc);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onDoc);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  const label = mode.status === 'checking' ? 'Checking AI…' : mode.isLive ? 'Live AI' : 'Demo mode';
+  const label = mode.status === 'checking' ? 'Connecting…' : mode.isLive ? 'AI ready' : 'AI unavailable';
+  const title = mode.isLive
+    ? `Gemini${mode.model ? ` (${mode.model})` : ''}. Every number is computed in code; the AI never does arithmetic.`
+    : 'The AI service isn’t reachable. Search uses the built-in parser and all calculations still work.';
   const look =
     tint === 'dark'
       ? mode.isLive
-        ? 'bg-emerald-400/10 text-emerald-100 ring-emerald-300/30 hover:bg-emerald-400/15'
-        : 'bg-white/[0.06] text-ink-100 ring-white/20 hover:bg-white/10'
+        ? 'bg-emerald-400/10 text-emerald-100 ring-emerald-300/30'
+        : 'bg-white/[0.06] text-ink-100 ring-white/20'
       : mode.isLive
-        ? 'bg-emerald-50 text-emerald-800 ring-emerald-200 hover:bg-emerald-100/70'
-        : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50';
-  const dot = mode.isLive ? (tint === 'dark' ? 'bg-emerald-400' : 'bg-emerald-600') : mode.status === 'checking' ? 'animate-pulse bg-slate-400' : tint === 'dark' ? 'bg-ink-300' : 'bg-slate-400';
-
+        ? 'bg-emerald-50 text-emerald-800 ring-emerald-200'
+        : 'bg-amber-50 text-amber-900 ring-amber-200';
+  const dot = mode.isLive ? (tint === 'dark' ? 'bg-emerald-400' : 'bg-emerald-600') : mode.status === 'checking' ? 'animate-pulse bg-slate-400' : 'bg-amber-500';
   return (
-    <div className="relative" ref={ref}>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-haspopup="true"
-        className={cx('inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold ring-1 transition-colors ring-inset', look)}
-      >
-        <span className={cx('h-1.5 w-1.5 rounded-full', dot)} aria-hidden="true" />
-        {label}
-        <svg viewBox="0 0 12 12" className="h-3 w-3 opacity-60" aria-hidden="true">
-          <path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
-      </button>
-      {open && (
-        <div className="absolute right-0 z-40 mt-2 w-72 animate-panel-in rounded-xl bg-white p-1.5 text-[13px] text-slate-900 shadow-[0_16px_40px_-12px_rgba(15,23,42,0.3)] ring-1 ring-slate-200">
-          <div className="px-3 pt-1.5 pb-1 text-[10.5px] font-semibold tracking-[0.12em] text-slate-500 uppercase">AI source</div>
-          <button
-            type="button"
-            disabled={mode.status !== 'live'}
-            onClick={() => {
-              setPreferDemo(false);
-              setOpen(false);
-            }}
-            className={cx('w-full rounded-md px-3 py-2 text-left hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60', mode.isLive && 'bg-slate-50')}
-          >
-            <span className="flex items-center justify-between font-medium text-slate-900">
-              Live AI {mode.isLive && <span aria-hidden="true">✓</span>}
-            </span>
-            <span className="block text-[12px] text-slate-500">
-              {mode.status === 'live'
-                ? `Gemini (${mode.model ?? 'configured'}) via /api/ai`
-                : mode.status === 'checking'
-                  ? 'Checking the AI endpoint…'
-                  : 'Not available here (no /api/ai or no API key).'}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setPreferDemo(true);
-              setOpen(false);
-            }}
-            className={cx('mt-0.5 w-full rounded-md px-3 py-2 text-left hover:bg-slate-50', !mode.isLive && mode.status !== 'checking' && 'bg-slate-50')}
-          >
-            <span className="flex items-center justify-between font-medium text-slate-900">
-              Demo mode {!mode.isLive && mode.status !== 'checking' && <span aria-hidden="true">✓</span>}
-            </span>
-            <span className="block text-[12px] text-slate-500">Bundled results for the sample data. Works with no network.</span>
-          </button>
-        </div>
-      )}
-    </div>
+    <span title={title} className={cx('inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold whitespace-nowrap ring-1 ring-inset', look)}>
+      <span className={cx('h-1.5 w-1.5 rounded-full', dot)} aria-hidden="true" />
+      {label}
+    </span>
   );
 }
 
@@ -197,17 +134,8 @@ export function Icon({ name, className = 'size-4' }: { name: keyof typeof ICONS;
   );
 }
 
-export function PrototypeTag() {
-  return (
-    <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-brass-50 px-2.5 text-[11.5px] font-semibold text-brass-700 ring-1 ring-brass-200 ring-inset">
-      <span className="h-1.5 w-1.5 rounded-full bg-brass-500" aria-hidden="true" />
-      Demo workspace · sample data
-    </span>
-  );
-}
-
-/** The signed-in person. In the demo a role switcher stands in for single sign-on. */
-export function UserMenu({ compact = false }: { compact?: boolean }) {
+/** The signed-in person: profile, team settings, sign out. */
+export function UserMenu({ compact = false, onTeam }: { compact?: boolean; onTeam: () => void }) {
   // Lives on the dark evergreen bar in both layouts.
   const ws = useWorkspace();
   const [open, setOpen] = useState(false);
@@ -230,7 +158,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="true"
-        aria-label={`Signed in as ${ws.user.name}, ${ws.user.role}. Switch user`}
+        aria-label={`Signed in as ${ws.user.name}, ${ws.user.role}. Account menu`}
         className={cx('flex items-center gap-2.5 rounded-lg text-left hover:bg-white/[0.06]', compact ? 'p-1' : 'w-full px-2 py-1.5')}
       >
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brass-400 text-[11.5px] font-bold text-ink-950">{ws.user.initials}</span>
@@ -248,35 +176,34 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
       </button>
       {open && (
         <div className={cx('absolute z-50 w-72 animate-panel-in rounded-xl bg-white p-1.5 shadow-[0_16px_40px_-12px_rgba(15,23,42,0.3)] ring-1 ring-slate-200', compact ? 'right-0 top-11' : 'bottom-12 left-0')}>
-          <div className="px-3 pt-1.5 pb-1 text-[11px] font-semibold text-slate-500">Switch demo account</div>
-          {USERS.map((u) => (
-            <button
-              key={u.id}
-              type="button"
-              role="menuitemradio"
-              aria-checked={u.id === ws.user.id}
-              onClick={() => {
-                if (u.id !== ws.user.id) ws.setUserId(u.id);
-                setOpen(false);
-              }}
-              className={cx('flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-slate-50', u.id === ws.user.id && 'bg-slate-50')}
-            >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[11px] font-semibold text-slate-700">{u.initials}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-semibold text-slate-900">{u.name}</span>
-                <span className="block text-[11.5px] text-slate-500">{u.title}</span>
+          <div className="flex items-center gap-2.5 px-2.5 py-2">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brass-400 text-[12px] font-bold text-ink-950">{ws.user.initials}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13.5px] font-semibold text-slate-900">{ws.user.name}</span>
+              <span className="block truncate text-[12px] text-slate-500">{ws.user.email}</span>
+              <span className="block truncate text-[11.5px] text-slate-500">
+                {ws.user.role}
+                {ws.user.isAdmin ? ' · Admin' : ''}
+                {ws.user.title ? ` · ${ws.user.title}` : ''}
               </span>
-              {u.id === ws.user.id && <span className="text-[12px] font-semibold text-ink-600">✓</span>}
-            </button>
-          ))}
-          <div className="mt-1 border-t border-slate-100 px-3 pt-2 pb-1 text-[11.5px] leading-snug text-slate-500">
-            Principals approve investment memos; analysts submit them. Every switch is recorded in the audit trail.
+            </span>
           </div>
+          <div className="my-1 border-t border-slate-100" />
           <button
             type="button"
             onClick={() => {
               setOpen(false);
-              ws.signOut();
+              onTeam();
+            }}
+            className="w-full rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Team &amp; profile
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              void ws.signOut();
             }}
             className="mt-1 w-full rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-slate-700 hover:bg-slate-50"
           >
@@ -292,7 +219,8 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
  * Navigation. A deep evergreen sidebar from `lg`, and a sticky evergreen bar with horizontal
  * tabs below it.
  */
-export function Sidebar({ tab, onTab, onHow, howOpen }: { tab: TabKey; onTab: (t: TabKey) => void; onHow: () => void; howOpen: boolean }) {
+export function Sidebar({ tab, onTab, onHow, howOpen, onTeam }: { tab: TabKey; onTab: (t: TabKey) => void; onHow: () => void; howOpen: boolean; onTeam: () => void }) {
+  const ws = useWorkspace();
   const groups: { key: 'work' | 'admin'; label: string }[] = [
     { key: 'work', label: 'Workspace' },
     { key: 'admin', label: 'Governance' },
@@ -305,14 +233,16 @@ export function Sidebar({ tab, onTab, onHow, howOpen }: { tab: TabKey; onTab: (t
         </a>
         <div className="flex items-center gap-1.5 lg:hidden">
           <ModeBadge tint="dark" />
-          <UserMenu compact />
+          <UserMenu compact onTeam={onTeam} />
         </div>
       </div>
       <div className="hidden px-4 pb-3 lg:block">
-        <div className="rounded-lg bg-white/[0.05] px-3 py-2.5 ring-1 ring-white/10">
-          <div className="truncate text-[12.5px] font-semibold text-white">{WORKSPACE_NAME}</div>
-          <div className="mt-0.5 text-[11px] text-ink-300">Demo workspace · sample data</div>
-        </div>
+        <button type="button" onClick={onTeam} className="block w-full rounded-lg bg-white/[0.05] px-3 py-2.5 text-left ring-1 ring-white/10 hover:bg-white/[0.08]">
+          <div className="truncate text-[12.5px] font-semibold text-white">{ws.workspace?.name}</div>
+          <div className="mt-0.5 text-[11px] text-ink-300">
+            {ws.members.length} {ws.members.length === 1 ? 'member' : 'members'} · Team settings
+          </div>
+        </button>
       </div>
 
       <nav aria-label="Sections" className="flex items-center gap-1 border-t border-white/10 px-1.5 sm:px-4 lg:mt-3 lg:block lg:border-0 lg:px-3">
@@ -377,35 +307,26 @@ export function Sidebar({ tab, onTab, onHow, howOpen }: { tab: TabKey; onTab: (t
       </div>
 
       <div className="mt-auto hidden border-t border-white/10 px-3 py-3 lg:block">
-        <UserMenu />
+        <UserMenu onTeam={onTeam} />
       </div>
     </aside>
   );
 }
 
-/** Desktop top bar: where you are, the demo label and the AI mode. */
+/** Desktop top bar: where you are and the AI status. */
 export function TopBar({ tab }: { tab: TabKey }) {
+  const ws = useWorkspace();
   const label = TABS.find((t) => t.key === tab)?.label;
   return (
     <div className="sticky top-0 z-20 hidden h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/90 px-8 backdrop-blur supports-[backdrop-filter]:bg-white/80 lg:flex">
       <div className="flex items-center gap-2 text-[13px]" aria-hidden="true">
-        <span className="text-slate-500">{WORKSPACE_NAME}</span>
+        <span className="text-slate-500">{ws.workspace?.name}</span>
         <span className="text-slate-300">/</span>
         <span className="font-bold text-slate-900">{label}</span>
       </div>
       <div className="flex items-center gap-2">
-        <PrototypeTag />
         <ModeBadge />
       </div>
-    </div>
-  );
-}
-
-/** Phones and tablets: the demo label as a thin strip above the bar. */
-export function PrototypeStrip() {
-  return (
-    <div className="bg-brass-100 px-3 py-1 text-center text-[11px] font-semibold text-brass-800 lg:hidden">
-      Demo workspace · sample data. Names and figures are fictional.
     </div>
   );
 }

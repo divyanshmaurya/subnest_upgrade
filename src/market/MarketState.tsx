@@ -12,9 +12,9 @@ import { writeScores } from './engine';
 
 // Market state shared by the Market and Data pages, the pipeline and the assistant: which
 // market is open, each market's buy box, saved searches and the unit toggle. Persisted in
-// this browser's localStorage. The data itself is generated in memory on first use.
+// this browser's localStorage, per signed-in user. The data is generated in memory on first use.
 
-const KEY = 'subnest.market.v1';
+const keyFor = (userId: string) => `subnest.market.v1.${userId}`;
 
 export interface SavedSearch {
   id: string;
@@ -31,10 +31,10 @@ interface Persisted {
   searches: SavedSearch[];
 }
 
-function load(): Persisted {
+function load(key: string): Persisted {
   const fresh: Persisted = { marketId: 'nyc', buyBoxes: { ...DEFAULT_BUY_BOX }, normalize: false, searches: [] };
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Persisted> | null;
+    const raw = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<Persisted> | null;
     if (!raw) return fresh;
     return {
       marketId: MARKET_IDS.includes(raw.marketId as MarketId) ? (raw.marketId as MarketId) : 'nyc',
@@ -77,17 +77,18 @@ const Ctx = createContext<MarketValue | null>(null);
 
 export function MarketProvider({ children, active }: { children: ReactNode; active: boolean }) {
   const ws = useWorkspace();
-  const [p, setP] = useState<Persisted>(load);
+  const key = keyFor(ws.user.id);
+  const [p, setP] = useState<Persisted>(() => load(key));
   const [dataset, setDataset] = useState<MarketDataset | null>(null);
   const [focus, setFocus] = useState<{ listingId: string; n: number } | null>(null);
 
   useEffect(() => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(p));
+      localStorage.setItem(key, JSON.stringify(p));
     } catch {
       /* storage blocked: still works for this session */
     }
-  }, [p]);
+  }, [p, key]);
 
   // Generate the market the first time a page needs it, after the skeleton has painted.
   useEffect(() => {

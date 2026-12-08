@@ -249,7 +249,7 @@ export function Ask() {
           <div aria-live="polite" className="space-y-5">
             {messages.length === 0 && (
               <p className="text-[13px] leading-relaxed text-slate-600">
-                Try one of these. Each runs through the same tools in Demo mode, so the answers work without a network.
+                Ask about your pipeline, the deal open in Deal Desk, the leasing inbox or the market. Every number comes from a data tool, with its source listed.
               </p>
             )}
             {messages.map((m) => (

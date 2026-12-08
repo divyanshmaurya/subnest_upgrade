@@ -33,12 +33,16 @@ export function DealDesk() {
     if (d.extractStatus === 'working') return;
     const current = d.extraction ? `deal-${slug(strField(d.extraction.fields.propertyName) ?? '')}` : null;
     if (current === req.dealId) return;
-    if (req.dealId === SAMPLE_DEAL_ID) void d.loadSample();
-    else {
-      const syn = syntheticDeal(req.dealId);
-      if (syn) void d.runExtraction(syn.text, syn.title);
-    }
-  }, [ws.openRequest, d]);
+    void (async () => {
+      const doc = await ws.loadDealDocument(req.dealId);
+      if (doc) return d.restore(doc);
+      if (req.dealId === SAMPLE_DEAL_ID) void d.loadSample();
+      else {
+        const syn = syntheticDeal(req.dealId);
+        if (syn) void d.runExtraction(syn.text, syn.title);
+      }
+    })();
+  }, [ws.openRequest, ws, d]);
   return (
     <div className="space-y-4 sm:space-y-5">
       <PageHeader
@@ -161,8 +165,10 @@ function SaveToPipeline() {
       now: new Date().toISOString(),
       sampleMemo: /sample|synthetic/i.test(d.sourceLabel),
     });
-    const existed = ws.deals.some((x) => x.id === deal.id);
-    ws.saveDeal(deal);
+    const existed = ws.deals.find((x) => x.id === deal.id);
+    // Keep the stage and owner a teammate may have set.
+    if (existed) Object.assign(deal, { stage: existed.stage, owner: existed.owner });
+    ws.saveDeal(deal, d.snapshot() ?? undefined);
     ws.log('pipeline', existed ? 'Updated pipeline deal' : 'Added to pipeline', deal.name, deal.leveredIrr != null ? `Levered IRR ${(deal.leveredIrr * 100).toFixed(1)}% over ${deal.holdYears} years` : 'No returns yet');
     setSaved(true);
     window.setTimeout(() => setSaved(false), 1800);

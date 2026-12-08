@@ -25,6 +25,8 @@ function devApi(): Plugin {
               GEMINI_MODEL: env.GEMINI_MODEL, GEMINI_TTS_MODEL: env.GEMINI_TTS_MODEL,
               ALLOWED_ORIGINS: env.ALLOWED_ORIGINS,
               GEMINI_BASE_URL: env.GEMINI_BASE_URL,
+              SUPABASE_URL: env.SUPABASE_URL || env.VITE_SUPABASE_URL,
+              SUPABASE_ANON_KEY: env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY,
             },
           );
           res.statusCode = result.status;

@@ -1,4 +1,4 @@
-// What the chat assistant says in Demo mode (or when live AI fails). It answers the suggested
+// What the chat assistant says when the AI service is unavailable. It answers the suggested
 // questions through the same tools as Ask, summarizes the pipeline with the pipeline tool, and
 // handles greetings and "what can you do". Everything else gets an honest notice.
 
@@ -26,7 +26,7 @@ interface ListingRow {
   signals: string[];
 }
 
-/** Demo-mode market answer: the rule parser turns the question into searchListings arguments. */
+/** Built-in market answer: the rule parser turns the question into searchListings arguments. */
 function marketAnswer(input: ChatInput): { data: AskAnswer; note: string } | null {
   const mk = input.data.market;
   if (!mk) return null;
@@ -105,9 +105,9 @@ export function chatFallback(input: ChatInput): { data: AskAnswer; note: string 
 
   return {
     data: plain(
-      'In Demo mode I can answer the suggested questions, summarize the pipeline and explain what I do. Switch the badge at the top to Live AI to ask me anything else, by text or by voice.',
+      'The AI service is unavailable right now, so I can only answer the suggested questions, search listings, summarize the pipeline and explain what I do. Try again in a minute for anything else.',
       false,
     ),
-    note: 'a notice: free-form chat needs Live AI',
+    note: 'a notice: free-form chat needs the AI service',
   };
 }

@@ -9,6 +9,7 @@ import { isAITask, MAX_AUDIO_CHARS, MAX_INPUT_CHARS } from '../shared/aiContract
 import { clientIp, isSameOrigin, RateLimiter, type HeaderBag } from './guards.js';
 import { GeminiError } from './gemini.js';
 import { RUNNERS, TaskInputError, TaskOutputError } from './tasks.js';
+import { authConfigured, bearerToken, verifyUser } from './auth.js';
 
 export const DEFAULT_MODEL = 'gemini-3.8-flash';
 /** Stay under the browser's 25 s timeout so the client gets a real error, not an abort. */
@@ -22,6 +23,9 @@ export interface AIEnv {
   ALLOWED_ORIGINS?: string;
   /** Optional: a different Gemini base URL (a proxy, or a local mock in tests). */
   GEMINI_BASE_URL?: string;
+  /** When both are set, AI tasks require a signed-in Supabase user. */
+  SUPABASE_URL?: string;
+  SUPABASE_ANON_KEY?: string;
 }
 
 export interface AIRequest {
@@ -42,6 +46,8 @@ export interface AIDeps {
   fetchImpl?: typeof fetch;
   now?: () => number;
   limiter?: RateLimiter;
+  /** fetch for verifying the caller's session with Supabase Auth. */
+  authFetch?: typeof fetch;
   deadlineMs?: number;
   log?: (msg: string) => void;
 }
@@ -96,6 +102,12 @@ export async function handleAIRequest(req: AIRequest, env: AIEnv, deps: AIDeps =
 
   const model = env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
   if (task === 'ping') return reply(200, { ok: true, data: { live: !!env.GEMINI_API_KEY, model } });
+  if (authConfigured(env)) {
+    const token = bearerToken(req.headers);
+    if (!token || !(await verifyUser(token, env, { fetchImpl: deps.authFetch, now }))) {
+      return reply(401, { ok: false, error: 'Sign in to use AI features' }, { 'WWW-Authenticate': 'Bearer' });
+    }
+  }
   if (!env.GEMINI_API_KEY) return reply(503, { ok: false, error: 'AI is not configured' });
 
   const runner = RUNNERS[task];

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useDeal } from '../state/DealState';
 import { Button, Card, Note, ResultNote } from '../components/ui';
 import { MAX_INPUT_CHARS } from '../../shared/aiContract';
-import { SAMPLE_MEMO_TEXT } from '../data/sampleMemo';
 import { PdfButton } from './PdfButton';
 import { SYNTHETIC_DEALS } from '../data/syntheticDeals';
 
@@ -15,12 +14,9 @@ export function SourcePanel() {
   return (
     <Card
       title="Offering memo"
-      subtitle="Load the sample, paste text, or upload a PDF. The AI extracts each figure with the exact quote it came from."
+      subtitle="Upload a PDF or paste the text of an offering memo or rent roll. The AI extracts each figure with the exact quote it came from."
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="primary" onClick={() => void d.loadSample()} loading={working && d.sourceText === SAMPLE_MEMO_TEXT}>
-          Load sample offering memo
-        </Button>
         <PdfButton disabled={working} />
         <Button
           variant="ghost"
@@ -33,7 +29,15 @@ export function SourcePanel() {
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[12.5px]">
-        <span className="text-slate-500">More synthetic memos:</span>
+        <span className="text-slate-500">No memo handy? Try a fictional sample:</span>
+        <button
+          type="button"
+          disabled={working}
+          onClick={() => void d.loadSample()}
+          className="rounded-full px-2.5 py-0.5 font-semibold text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50 disabled:opacity-50"
+        >
+          The Calloway Building
+        </button>
         {SYNTHETIC_DEALS.map((syn) => (
           <button
             key={syn.spec.id}
@@ -63,7 +67,7 @@ export function SourcePanel() {
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <span className="text-[12px] text-slate-500 tabular-nums">
               {d.sourceText.length.toLocaleString()} characters
-              {d.truncated && ` · only the first ${MAX_INPUT_CHARS.toLocaleString()} are read in this prototype`}
+              {d.truncated && ` · only the first ${MAX_INPUT_CHARS.toLocaleString()} are read`}
             </span>
             <Button variant="secondary" size="sm" onClick={() => void d.runExtraction()} loading={working} disabled={!hasText}>
               Extract figures

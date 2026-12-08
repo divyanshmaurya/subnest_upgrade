@@ -137,13 +137,13 @@ export function Note({ tone = 'neutral', children, className }: { tone?: Tone; c
   return <div className={cx('rounded-md border px-3 py-2 text-[13px] leading-relaxed', map[tone], className)}>{children}</div>;
 }
 
-/** Small "Live AI unavailable — showing sample result" style note under AI results. */
+/** Small "AI unavailable — showing the built-in result" style note under AI results. */
 export function ResultNote({ meta }: { meta: { mode: 'live' | 'fallback'; note?: string } | null }) {
   if (!meta) return null;
   if (meta.mode === 'live')
     return (
       <span className="inline-flex items-center gap-1.5 text-[12px] text-slate-500">
-        <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" aria-hidden="true" /> Live AI result
+        <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" aria-hidden="true" /> AI result
       </span>
     );
   return (

@@ -110,7 +110,7 @@ const MONTHS: Record<string, number> = {
 
 const num = (s: string) => Number(s.replace(/[,\s]/g, ''));
 
-/** Basic rule-based reading of an inquiry, for Demo mode only. Every value is low confidence. */
+/** Basic rule-based reading of an inquiry, used when the AI is unavailable. Every value is low confidence. */
 export function heuristicExtract(text: string): InquiryExtraction {
   const t = text;
   const spam = /\b(seo|guarantee[d]?|unsubscribe|click here|crypto|bitcoin|casino|lottery|viagra|% off)\b/i.exec(t);

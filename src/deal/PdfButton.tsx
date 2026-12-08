@@ -47,7 +47,7 @@ export function PdfButton({ disabled }: { disabled?: boolean }) {
   return (
     <>
       <input ref={input} type="file" accept="application/pdf,.pdf" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => onFile(e.target.files?.[0])} />
-      <Button variant="secondary" disabled={busy} loading={!!reading} onClick={() => input.current?.click()}>
+      <Button variant="primary" disabled={busy} loading={!!reading} onClick={() => input.current?.click()}>
         Upload PDF
       </Button>
       <Button

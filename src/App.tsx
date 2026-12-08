@@ -1,11 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { PrototypeStrip, Sidebar, TABS, TopBar, type TabKey } from './components/Header';
+import { Sidebar, TABS, TopBar, type TabKey } from './components/Header';
 import { HowItWorks } from './components/HowItWorks';
 import { DealDesk } from './tabs/DealDesk';
 import { DealProvider } from './state/DealState';
 import { LeasingProvider } from './state/LeasingState';
 import { WorkspaceProvider, useWorkspace } from './state/Workspace';
-import { SignIn } from './pages/SignIn';
+import { Onboarding, ResetPassword, SignIn, WorkspaceLoading } from './pages/SignIn';
+import { TeamPanel } from './pages/TeamPanel';
+import { LegalPage } from './pages/Legal';
 import { Leasing } from './tabs/Leasing';
 import { Ask } from './tabs/Ask';
 import { Pipeline } from './pages/Pipeline';
@@ -47,6 +49,8 @@ export default function App() {
   if (!isAppPath() && TABS.some((t) => `#${t.key}` === window.location.hash)) {
     history.replaceState(null, '', `/app${window.location.hash}`);
   }
+  const legal = window.location.pathname.replace(/\/$/, '');
+  if (legal === '/terms' || legal === '/privacy') return <LegalPage kind={legal === '/terms' ? 'terms' : 'privacy'} />;
   if (!isAppPath())
     return (
       <Suspense fallback={<div className="min-h-dvh bg-ink-950" />}>
@@ -66,12 +70,44 @@ export default function App() {
 
 function Gate() {
   const ws = useWorkspace();
-  return ws.signedIn ? <Workspace /> : <SignIn />;
+  if (ws.recovering && ws.session) return <ResetPassword />;
+  switch (ws.status) {
+    case 'ready':
+      return <Workspace />;
+    case 'onboarding':
+      return <Onboarding />;
+    case 'unconfigured':
+    case 'signedOut':
+      return <SignIn />;
+    default:
+      return <WorkspaceLoading />;
+  }
+}
+
+/** A background save failed: say so, plainly, until dismissed. */
+function SyncBanner() {
+  const ws = useWorkspace();
+  if (!ws.syncError) return null;
+  return (
+    <div role="alert" className="flex items-center justify-between gap-3 bg-rose-50 px-4 py-2 text-[13px] text-rose-900 ring-1 ring-rose-200">
+      <span>{ws.syncError}</span>
+      <span className="flex shrink-0 gap-3">
+        <button type="button" className="font-semibold underline" onClick={() => window.location.reload()}>
+          Refresh
+        </button>
+        <button type="button" className="font-semibold" onClick={ws.dismissSyncError} aria-label="Dismiss">
+          ✕
+        </button>
+      </span>
+    </div>
+  );
 }
 
 function Workspace() {
   const [tab, setTab] = useState<TabKey>(tabFromHash);
   const [howOpen, setHowOpen] = useState(false);
+  const [teamOpen, setTeamOpen] = useState(false);
+  const closeTeam = useCallback(() => setTeamOpen(false), []);
   // Tabs mount on first visit (so nothing calls the AI for a tab nobody opened) and then stay mounted.
   const [visited, setVisited] = useState<Set<TabKey>>(() => new Set([tabFromHash(), 'deal']));
 
@@ -110,9 +146,9 @@ function Workspace() {
   return (
     <MarketProvider active={visited.has('market') || visited.has('data')}>
     <div className="min-h-dvh lg:pl-60">
-      <PrototypeStrip />
-      <Sidebar tab={tab} onTab={selectTab} onHow={() => setHowOpen(true)} howOpen={howOpen} />
+      <Sidebar tab={tab} onTab={selectTab} onHow={() => setHowOpen(true)} howOpen={howOpen} onTeam={() => setTeamOpen(true)} />
       <div className="flex min-h-dvh flex-col">
+        <SyncBanner />
         <TopBar tab={tab} />
         <main className="mx-auto w-full max-w-[1320px] flex-1 px-3.5 pt-5 pb-8 sm:px-6 sm:pt-7 lg:px-8">
           {panel(
@@ -121,7 +157,7 @@ function Workspace() {
               <MarketPage onOpenPipeline={() => selectTab('pipeline')} onOpenData={() => selectTab('data')} />
             </Suspense>,
           )}
-          {panel('pipeline', <Pipeline onOpenDeal={() => selectTab('deal')} onOpenListing={() => selectTab('market')} />)}
+          {panel('pipeline', <Pipeline onOpenDeal={() => selectTab('deal')} onOpenListing={() => selectTab('market')} onOpenMarket={() => selectTab('market')} />)}
           {panel('deal', <DealDesk />)}
           {panel('leasing', <Leasing />)}
           {panel('ask', <Ask />)}
@@ -136,11 +172,16 @@ function Workspace() {
         <footer className="border-t border-slate-200">
           <div className="mx-auto flex max-w-[1320px] flex-col gap-1 px-3.5 py-5 text-[12px] text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
             <span>Built by Divyansh Maurya</span>
-            <span>Demo workspace. All names, buildings and figures are fictional sample data. Not investment advice.</span>
+            <span className="flex flex-wrap gap-x-4 gap-y-1">
+              <span>Market listings are sample data until a live feed is connected. Not investment advice.</span>
+              <a href="/terms" className="hover:text-slate-700">Terms</a>
+              <a href="/privacy" className="hover:text-slate-700">Privacy</a>
+            </span>
           </div>
         </footer>
       </div>
       <HowItWorks open={howOpen} onClose={closeHow} />
+      <TeamPanel open={teamOpen} onClose={closeTeam} />
       <ChatAssistant />
     </div>
     </MarketProvider>

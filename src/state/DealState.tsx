@@ -8,7 +8,7 @@ import { todayInNewYork } from '../../shared/dates';
 import { MAX_INPUT_CHARS } from '../../shared/aiContract';
 import { askAI, AIUnavailableError } from '../lib/askAI';
 import { SAMPLE_MEMO_TEXT } from '../data/sampleMemo';
-import { useWorkspace } from './Workspace';
+import { useWorkspace, type DealDocument } from './Workspace';
 import { FIELD_DEFS } from '../../shared/types';
 import { strField } from '../../shared/deal';
 import { fmtPct } from '../../shared/format';
@@ -53,6 +53,10 @@ interface DealContextValue {
   memoStale: boolean;
   draftMemo: () => Promise<void>;
   setMemoText: (t: string) => void;
+  /** Snapshot of the current underwriting, saved with the pipeline deal. */
+  snapshot: () => DealDocument | null;
+  /** Reopen a saved underwriting without calling the AI again. */
+  restore: (doc: DealDocument) => void;
 }
 
 const DealContext = createContext<DealContextValue | null>(null);
@@ -99,7 +103,7 @@ export function DealProvider({ children }: { children: ReactNode }) {
           'deal',
           'Extracted offering memo',
           strField(res.data.fields.propertyName) ?? 'Untitled deal',
-          `${res.data.rentRoll.length} rent roll rows from ${label ?? sourceLabel ?? 'document'} (${res.mode === 'live' ? 'live AI' : 'demo result'})`,
+          `${res.data.rentRoll.length} rent roll rows from ${label ?? sourceLabel ?? 'document'} (${res.mode === 'live' ? 'AI' : 'built-in result'})`,
         );
         setExtractStatus('idle');
       } catch (err) {
@@ -200,7 +204,7 @@ export function DealProvider({ children }: { children: ReactNode }) {
         grounding: checkNumbersGrounded(res.data.memo, input),
       });
       setMemoStatus('idle');
-      log('memo', 'Drafted investment memo', strField(extraction.fields.propertyName) ?? 'Untitled deal', `${res.mode === 'live' ? 'Live AI' : 'Demo result'}; numbers checked against computed metrics`);
+      log('memo', 'Drafted investment memo', strField(extraction.fields.propertyName) ?? 'Untitled deal', `${res.mode === 'live' ? 'AI draft' : 'Built-in draft'}; numbers checked against computed metrics`);
     } catch (err) {
       setMemoStatus('error');
       setMemoError(err instanceof AIUnavailableError ? err.message : 'Could not draft the memo. Try again.');
@@ -220,6 +224,25 @@ export function DealProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [log],
   );
+
+  const snapshot = useCallback((): DealDocument | null => {
+    if (!extraction) return null;
+    return { v: 1, sourceText, sourceLabel, extraction, financing, returnsAssumptions, memo };
+  }, [extraction, sourceText, sourceLabel, financing, returnsAssumptions, memo]);
+
+  const restore = useCallback((doc: DealDocument) => {
+    setSourceText(doc.sourceText);
+    setSourceLabel(doc.sourceLabel);
+    setExtraction(doc.extraction as MemoExtraction);
+    setExtractionMeta({ mode: 'live', note: 'Saved underwriting' });
+    setFinancingRaw((doc.financing as FinancingInputs) ?? DEFAULT_FINANCING);
+    setReturnsRaw((doc.returnsAssumptions as ReturnsAssumptions) ?? DEFAULT_RETURNS);
+    setMemo((doc.memo as MemoDraft | null) ?? null);
+    setExtractStatus('idle');
+    setExtractError(null);
+    setMemoStatus('idle');
+    setMemoError(null);
+  }, []);
 
   const value: DealContextValue = {
     sourceText,
@@ -247,6 +270,8 @@ export function DealProvider({ children }: { children: ReactNode }) {
     memoStale,
     draftMemo,
     setMemoText,
+    snapshot,
+    restore,
   };
   return <DealContext.Provider value={value}>{children}</DealContext.Provider>;
 }

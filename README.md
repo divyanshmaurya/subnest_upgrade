@@ -1,34 +1,37 @@
 # SubNest — underwriting and leasing software for commercial real estate
 
-`/` is the product site. `/app` is the workspace for a fictional firm, Harbor Point Capital, with these sections:
+`/` is the product site. `/app` is the workspace. People sign up with email and password, an emailed sign-in link or Google; each firm gets its own workspace, invites its team, and everything it creates is stored in Postgres (Supabase) behind row-level security. The sections:
 
 - **Market** (`/app/market`): every property for sale in the market, scored against the firm's buy box.
-  - The funnel: active listings, those inside the buy box, the top 12 matches today and what is new since yesterday. The buy box (asset classes, areas, deal size, minimum cap rate, maximum price per area, signals) is edited in a panel, saved in the browser and logged.
+  - The funnel: active listings, those inside the buy box, the top 12 matches today and what is new since yesterday. The buy box (asset classes, areas, deal size, minimum cap rate, maximum price per area, signals) is edited in a panel, saved per user and logged.
   - Filters, a sortable table and a Leaflet map (OpenStreetMap tiles, with borough outlines drawn locally if the tiles can't load) with a heat layer by submarket. Every search shows its parameterized SQL, and Postgres runs it to confirm the count.
   - A listing drawer: facts, price history, the loan, the signals that fired (each with formula, threshold and source rows), location-adjusted comps, and the fit score broken down point by point.
   - Eight signals: priced below comps, repeated price cuts, long time on market, loan maturing within 12 months, low occupancy or heavy rollover, below-market rent, unused development rights, motivated seller.
   - Quick underwrite with the existing debt-sizing and returns code (in-place and value-add cases), a screening memo that passes the grounding check, and **Add to pipeline** at Screening. Pipeline cards from Market show the fit score and signals and link back.
-  - Plain-English search: the AI returns only a filter object (validated, shown as editable chips); code builds the SQL. Offline, a rule-based parser and bundled parses for the suggested questions stand in. The assistant has `searchListings`, `compsFor`, `marketStats` and `topMatches` tools.
+  - Plain-English search: the AI returns only a filter object (validated, shown as editable chips); code builds the SQL. If the AI service is unavailable, a rule-based parser and bundled parses for the suggested questions stand in, with an "AI unavailable" note. The assistant has `searchListings`, `compsFor`, `marketStats` and `topMatches` tools.
   - New York (USD, SF) and London (GBP, square metres) on one schema, with a USD/SF view at a labeled sample exchange rate.
 - **Data** (`/app/data`): how the market database is built. Entity diagram, row counts checked against Postgres, data dictionary, sources with freshness, the ingest report (duplicates merged, rows quarantined by rule) and a read-only SQL console with six saved queries.
-- **Pipeline**: the acquisitions funnel (Screening, Underwriting, IC review, LOI, Closed, Passed) as a board or a table. Cap rate and price per SF are computed from each deal's price, NOI and size; open-pipeline and price-weighted cap rate roll up at the top. **Underwrite** on the sample deal opens it in Deal Desk, and **Save to pipeline** in Deal Desk writes back its modeled IRR.
+- **Pipeline**: the acquisitions funnel (Screening, Underwriting, IC review, LOI, Closed, Passed) as a board or a table. Cap rate and price per SF are computed from each deal's price, NOI and size; open-pipeline and price-weighted cap rate roll up at the top. A new workspace starts empty. **Save to pipeline** in Deal Desk stores the deal with its full underwriting (source text, reviewed figures, financing, returns assumptions, memo draft), so anyone on the team can reopen it with **Underwrite**.
 
-- **Deal Desk**: reads an offering memo (sample, pasted text or PDF). The AI pulls out each figure with the exact quote it came from. TypeScript computes the metrics, checks them against each other, and flags anything for a person to review.
+- **Deal Desk**: reads an offering memo (PDF or pasted text; four fictional sample memos are one click away). The AI pulls out each figure with the exact quote it came from. TypeScript computes the metrics, checks them against each other, and flags anything for a person to review.
   - **Overview**: cross-checks, lease expirations, extracted fields, financing (DSCR, cash-on-cash) and debt sizing: the largest loan that passes the LTV, DSCR and debt-yield tests, which one binds, and a button to use it.
   - **Rent roll**: a stacking plan (every floor to scale, shaded by when its leases expire) and the editable rent roll.
   - **Returns**: a lease-by-lease, month-by-month hold-period projection with levered and unlevered IRR, equity multiple, cash-on-cash, the highest price that still meets a target IRR, and a price × exit-cap sensitivity grid. The assumptions (market rent, renewal odds, downtime, TI and commissions, exit cap) are labeled as underwriting inputs, not memo figures.
   - **Investment memo**: a one-page draft written only from the computed figures, with investment committee sign-off: an analyst submits, a principal approves or sends it back with a comment, and any edit after a decision puts it back to draft.
   - **Export to Excel**: summary, extracted fields with their quotes, rent roll, annual cash flow and sensitivity, built in the browser.
-- **Leasing**: an inbox of inquiries for vacant suites. The AI reads each one, code scores and routes it and matches it to suites, and the AI drafts a reply in the inquiry's language for a person to approve.
+- **Leasing**: an inbox of inquiries for vacant suites (a labeled sample inbox and portfolio for now). The AI reads each one, code scores and routes it and matches it to suites, and the AI drafts a reply in the inquiry's language for a person to approve.
 - **Ask SubNest**: a chat that answers from the app's data only, through tools that run the same calculators, and lists the rows, inquiries and quotes it used.
-- **SubNest Assistant**: a chat panel on every workspace screen (bottom right) with **voice chat**. It uses the same data tools as Ask, plus the pipeline, and can also explain terms (debt yield, DSCR) and how to use the app. Voice mode is hands-free: press the microphone, talk, and it stops listening when you pause, transcribes the clip with Gemini, answers, reads the answer aloud with a Gemini voice and listens again. Tap the orb to interrupt. In Demo mode the browser's own speech recognition and voice stand in.
-- **Audit trail**: every extraction, edit, memo draft, approval, stage change, export and sign-in, with who and when, filterable and exportable to CSV. Repeated edits of the same thing within 20 seconds fold into one line.
+- **SubNest Assistant**: a chat panel on every workspace screen (bottom right) with **voice chat**. It uses the same data tools as Ask, plus the pipeline, and can also explain terms (debt yield, DSCR) and how to use the app. Voice mode is hands-free: press the microphone, talk, and it stops listening when you pause, transcribes the clip with Gemini, answers, reads the answer aloud in a female American professional voice (Gemini 3.8 Flash TTS, voice Kore, with a style direction) and listens again. Tap the orb to interrupt. If Gemini is unavailable the browser's own speech recognition and a female US-English system voice stand in.
+- **Audit trail**: every extraction, edit, memo draft, approval, stage change, export, invitation and role change, with who and when, filterable and exportable to CSV. Stored server-side and append-only (the database refuses deletes and edits by anyone else). Repeated edits of the same thing within 20 seconds fold into one line.
+- **Team & profile** (the workspace card or the account menu): rename the workspace, edit your name and title, invite people by email with a role, change roles and admin rights, remove members.
 
-`/app` asks for a sign-in. Three demo accounts (two analysts and a principal) are listed on the sign-in page and in [DEMO.md](DEMO.md), which also has a 5-minute walkthrough. The check runs in the browser: it is a demo gate standing in for single sign-on, not security. The user menu can switch accounts and sign out.
+## Accounts, teams and data
 
-The workspace is filled with synthetic data: 14 pipeline deals, two weeks of audit history, and three generated offering memos (`shared/synthetic.ts`, fixed seed) besides The Calloway Building, each with its own reconciliation problems to catch. All four memos work in Demo mode. The pipeline, approvals and audit trail are kept in the browser's localStorage, and **Reset workspace** on the Audit trail page restores the sample data. A production deployment would need real sign-in, a database and a server-side audit store.
-
-All names, buildings and figures are fictional sample data.
+- **Sign-in** (Supabase Auth): email and password (with email confirmation and password reset), an emailed one-time sign-in link, or Google.
+- **Workspaces**: the first person from a firm names the workspace and becomes its admin and a Principal. Admins invite teammates by email as **Principal** (approves or sends back IC memos) or **Analyst** (underwrites and submits). An invited person joins automatically the first time they sign in with that email.
+- **Storage**: `supabase/schema.sql` creates `workspaces`, `workspace_members`, `workspace_invites`, `deals`, `deal_documents`, `approvals` and `audit_events`, with row-level security on every table: you can only read or write your own workspace's rows. Only a Principal can record an IC decision, only admins manage the team, and audit entries can't be deleted. `tests/supabaseSchema.test.ts` runs the schema in an embedded Postgres and checks these rules as real users.
+- **AI calls** need a signed-in user: the browser sends the session token and `/api/ai` confirms it with Supabase Auth before calling Gemini.
+- **Market data** is a labeled sample (fictional listings in real neighborhoods) until a live feed is connected. Buy boxes and saved searches are kept per user in the browser.
 
 ## How the AI is kept honest
 
@@ -50,9 +53,9 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. With no API key, the app runs in **Demo mode**: bundled results for the sample memo and inquiries, template drafts, and scripted answers for the suggested questions, all computed by the same code. It works with no network.
+Copy `.env.example` to `.env.local` and fill in the Supabase URL and anon key (see **Set up Supabase** below) and `GEMINI_API_KEY`. Open http://localhost:5173/app. The dev server serves `/api/ai` through the same handler Vercel runs.
 
-To use live AI, copy `.env.example` to `.env.local` and set `GEMINI_API_KEY`. The dev server serves `/api/ai` through the same handler Vercel runs. The header badge switches to **Live AI**; its menu can force Demo mode during a presentation.
+Without Supabase keys the sign-in page says sign-in isn't configured. Without a Gemini key the app still works: the header shows **AI unavailable**, search uses the rule-based parser, the sample memos and suggested questions use built-in results, and every calculation runs as normal.
 
 Checks:
 
@@ -68,49 +71,46 @@ npm test
 npm run build
 ```
 
-`npm run test:live` runs a short smoke test against the real Gemini API (memo extraction, a Spanish inquiry and reply, and an Ask question through the tools). It is skipped unless `GEMINI_API_KEY` is set. Run it before a demo.
+`npm run test:live` runs a short smoke test against the real Gemini API (memo extraction, a Spanish inquiry and reply, and an Ask question through the tools). It is skipped unless `GEMINI_API_KEY` is set. Run it before a release.
+
+## Set up Supabase (once)
+
+1. Create a project at supabase.com (pick the region closest to your users). From **Project Settings → API** copy the **Project URL** and the **anon public** key. The `service_role` key is not needed; never put it in the app.
+2. Open **SQL Editor → New query**, paste all of `supabase/schema.sql` and click **Run**. It is safe to run again after updates.
+3. **Authentication → URL Configuration**: set **Site URL** to `https://subnest.ai` and add `https://subnest.ai/app` (and `http://localhost:5173/app` for development) to **Redirect URLs**.
+4. **Authentication → Providers → Email**: keep **Confirm email** on (invitations rely on verified emails). For production volume, set up custom SMTP under **Authentication → Emails**; the built-in sender is rate-limited.
+5. **Google sign-in**: in Google Cloud Console, **APIs & Services → Credentials → Create credentials → OAuth client ID** (Web application). Add the authorized redirect URI shown on Supabase's **Authentication → Providers → Google** page (`https://<project-ref>.supabase.co/auth/v1/callback`). Paste the client ID and secret into that Supabase page and enable it. Set the OAuth consent screen's app name to SubNest and publish it.
 
 ## Deploy on Vercel
 
 1. In Vercel, **Add New → Project** and import `divyanshmaurya/subnest_upgrade`. The Vite preset is detected; no settings to change.
-2. Under **Settings → Environment Variables**, add `GEMINI_API_KEY` (Production and Preview). Optional: `GEMINI_MODEL` (default `gemini-3.8-flash`), `GEMINI_TTS_MODEL` (the assistant's speaking voice, default `gemini-3.8-flash-tts`), `ALLOWED_ORIGINS` (comma-separated, for extra domains that may call the API).
-3. Deploy. Under **Settings → Domains**, add `subnest.ai` (and `www.subnest.ai` if wanted) and set the DNS records Vercel shows at the registrar.
-4. Optional: set `VITE_SALES_EMAIL` to show a **Book a walkthrough** button on the product site (it opens an email). Without it, the site only links to the live demo.
-5. Open `/app` and check that the header badge says **Live AI**. If it says Demo mode, the key is missing or the function failed; the app still works on sample data.
+2. Under **Settings → Environment Variables** (Production and Preview), add:
+   - `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`: from Supabase. They are public by design and are also read by `/api/ai` to verify sessions.
+   - `GEMINI_API_KEY`: server-only, never prefixed with `VITE_`.
+   - Optional: `GEMINI_MODEL` (default `gemini-3.8-flash`), `GEMINI_TTS_MODEL` (default `gemini-3.8-flash-tts`), `ALLOWED_ORIGINS`, `VITE_SALES_EMAIL` (shows **Book a walkthrough** on the product site and a contact address in the Terms and Privacy pages).
+3. Redeploy (Vite reads `VITE_` variables at build time). Under **Settings → Domains**, add `subnest.ai`.
+4. Open `/app`, create an account and check the header says **AI ready**.
 
-The key is read only by the serverless function in `api/ai.ts`. It is never sent to the browser and is not in the repo.
+The Gemini key is read only by the serverless function in `api/ai.ts`. It is never sent to the browser and is not in the repo.
 
 ## How the AI call works
 
 - The browser calls one function, `askAI({ task, input })` (`src/lib/askAI.ts`), which POSTs to `/api/ai`.
 - `api/ai.ts` is a thin adapter around a framework-agnostic handler (`server/core.ts`). Prompts and JSON schemas live on the server, keyed by task (`server/prompts.ts`).
 - Gemini is called over REST (`server/gemini.ts`) with structured JSON output for extraction tasks and function calling for Ask SubNest and the assistant (`server/ask.ts`). Voice (`server/voice.ts`): the browser records 16 kHz WAV and the server sends it to Gemini as inline audio to transcribe; replies are synthesized by the speech model and returned as WAV. The key never reaches the browser.
-- Protections: POST only, same-origin check, input capped at 24,000 characters, output capped at 4,000 tokens, a per-IP rate limit (20 a minute, in memory, best effort), a 22-second server deadline, and logs that hold only the task name and an error code, never document text.
-- If the API is missing, slow (25 s) or failing, the client shows a bundled or scripted result with the note "Live AI unavailable — showing …".
+- Protections: a signed-in user (Supabase session token, verified server-side and cached for a minute), POST only, same-origin check, input capped at 24,000 characters, output capped at 4,000 tokens, a per-IP rate limit (20 a minute, in memory, best effort), a 22-second server deadline, and logs that hold only the task name and an error code, never document text.
+- If the API is missing, slow (25 s) or failing, the client uses the built-in result where there is one (rule-based search, prepared results for the sample memos and suggested questions) with the note "AI unavailable — showing …", and otherwise says the AI service is unavailable.
 
-## Demo scripts
+## Walkthroughs
 
-The 3-minute Market demo is in [DEMO.md](DEMO.md).
-
-### 2-minute Deal Desk script
-
-0. **(0:00) Product site and Pipeline.** Open `/`, then **Open the live demo**. "This is the firm's pipeline: cap rates are computed, not typed." Click **Underwrite** on The Calloway Building.
-1. **(0:10) Deal Desk.** "This is an offering memo for a 22-story Class B building in Midtown South." The figures appear with their quotes (or click **Try the sample PDF** to read the PDF in the browser).
-2. **(0:10)** Hover or tap the cap rate: "Every number shows its formula or the exact quote it came from." Point at the flagged cross-check: "The memo says 95% leased; the rent roll adds up to 92.1%. It's flagged for review, not hidden." Change the asking price or the LTV: everything recomputes.
-3. **(0:25) Rent roll.** "The stacking plan shows the rollover at a glance: the darkest floors expire within two years." Tap a suite for its lease.
-4. **(0:35) Returns.** "A lease-by-lease projection: 11.1% levered IRR on a 5-year hold, and the highest price that still clears 12%." Point at the price × exit-cap grid, then change the exit cap or the hold and watch it move. "The assumptions are labeled as ours, not the seller's."
-5. **(0:45) Investment memo.** **Draft investment memo**, **Submit to IC**, then switch to Morgan Ellis in the user menu and **Approve**. **Export to Excel** and **Save to pipeline**. "The model can only use numbers the code computed, and the workbook carries the source quotes."
-6. **(0:55) Leasing.** Click **Analyze all**. "Six inquiries: a broker, web leads, a vague one, spam, and one in Spanish." Open the Spanish one: score 100, routed to the broker now, two matching suites, a reply in Spanish with the English translation beside it. Click **Approve & send**: "It only marks it sent. Nothing leaves the app."
-7. **(1:15) Ask SubNest.** Click **Which leases expire before 2029?** and then **What is the 5-year levered IRR at a 7% exit cap?** "It answers only from the app's data and shows the rows, assumptions and formulas it used."
-8. **(1:25) Audit trail.** "Every step we just took, with who and when, exportable for compliance." Then **How it works**: "The AI extracts with quotes, the code does the math, and a person approves."
-
-If the network is unreliable, switch the badge to **Demo mode** first. Every step above still works.
+A 3-minute Market walkthrough and a 5-minute Deal Desk walkthrough are in [DEMO.md](DEMO.md).
 
 ## Project layout
 
 ```
 api/ai.ts            Vercel function (thin adapter)
-server/              AI handler, guards, Gemini client, prompts, Ask tool loop
+server/              AI handler, session check, guards, Gemini client, prompts, Ask tool loop, voice
+supabase/schema.sql  Workspace tables, row-level security and team functions
 shared/              Calculators, returns model, market data and scoring, tools, grounding checks, Excel writer, formatting (used by browser and server)
 db/                  Postgres schema and the seed script for a hosted database
 src/market/          Market explorer components, the PGlite engine and the map
@@ -119,7 +119,7 @@ scripts/samplePdf.ts Builds public/sample-offering-memo.pdf (npm run sample-pdf)
 tests/               Vitest tests
 ```
 
-Stack: Vite, React, TypeScript, Tailwind CSS (Fraunces and Manrope), Vitest, pdf.js, PGlite (Postgres compiled to WebAssembly) and Leaflet. No real login yet.
+Stack: Vite, React, TypeScript, Tailwind CSS (Fraunces and Manrope), Vitest, pdf.js, PGlite (Postgres compiled to WebAssembly), Leaflet and Supabase (auth and Postgres).
 
 ## Market database
 

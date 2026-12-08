@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useWorkspace, USERS, type ApprovalStatus } from '../state/Workspace';
+import { useWorkspace, type ApprovalStatus, type WorkspaceUser } from '../state/Workspace';
 import { OPEN_STAGES, PIPELINE_STAGES, pipelineTotals, stageSummary, withMetrics, type DealRow, type PipelineStage } from '../../shared/pipeline';
 import { fmtDate, fmtMoney, fmtMoneyShort, fmtPct, fmtPsf, fmtSf } from '../../shared/format';
 import { Badge, Button, Card, PageHeader, StatusIcon, cx } from '../components/ui';
@@ -26,7 +26,7 @@ const STAGE_DOT: Record<PipelineStage, string> = {
   Passed: 'bg-slate-300',
 };
 
-export function Pipeline({ onOpenDeal, onOpenListing }: { onOpenDeal: () => void; onOpenListing?: () => void }) {
+export function Pipeline({ onOpenDeal, onOpenListing, onOpenMarket }: { onOpenDeal: () => void; onOpenListing?: () => void; onOpenMarket?: () => void }) {
   const ws = useWorkspace();
   const market = useMarket();
   const openListing = (id: string) => {
@@ -93,7 +93,25 @@ export function Pipeline({ onOpenDeal, onOpenListing }: { onOpenDeal: () => void
         <Kpi label="Closed" value={fmtMoneyShort(totals.closedVolume)} sub={`${summary.find((s) => s.stage === "Closed")?.count ?? 0} closed deal(s)`} />
       </div>
 
-      {view === 'board' ? (
+      {ws.deals.length === 0 ? (
+        <Card>
+          <div className="mx-auto max-w-[560px] py-10 text-center">
+            <h3 className="font-serif text-[22px] font-medium text-slate-900">Your pipeline is empty</h3>
+            <p className="mt-2 text-[14px] leading-relaxed text-slate-600">
+              Add a deal from Market, where listings are scored against your buy box, or upload an offering memo in Deal Desk and save it with its underwriting.
+              Everything you add is shared with your team.
+            </p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              {onOpenMarket && (
+                <Button variant="primary" onClick={onOpenMarket}>
+                  Find deals in Market
+                </Button>
+              )}
+              <Button onClick={onOpenDeal}>Underwrite a memo</Button>
+            </div>
+          </div>
+        </Card>
+      ) : view === 'board' ? (
         <div>
           <div className="mb-2 flex items-center justify-end">
             <label className="flex items-center gap-2 text-[12.5px] text-slate-600">
@@ -118,7 +136,7 @@ export function Pipeline({ onOpenDeal, onOpenListing }: { onOpenDeal: () => void
                   <div className="space-y-2">
                     {list.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 px-3 py-5 text-center text-[12px] text-slate-400">No deals</p>}
                     {list.map((d) => (
-                      <DealCard key={d.id} d={d} approval={ws.approvals[d.id]?.status} onOpen={() => open(d)} onStage={(st) => ws.setStage(d.id, st)} onListing={d.marketListingId ? () => openListing(d.marketListingId!) : undefined} />
+                      <DealCard key={d.id} d={d} approval={ws.approvals[d.id]?.status} onOpen={() => open(d)} onStage={(st) => ws.setStage(d.id, st)} onListing={d.marketListingId ? () => openListing(d.marketListingId!) : undefined} members={ws.members} />
                     ))}
                   </div>
                 </section>
@@ -168,7 +186,7 @@ export function Pipeline({ onOpenDeal, onOpenListing }: { onOpenDeal: () => void
         </Card>
       )}
       <p className="text-[12px] text-slate-500">
-        Sample pipeline for a fictional firm. Deals you save from Deal Desk appear here with their modeled IRR. Owners: {USERS.map((u) => u.name).join(', ')}.
+        Deals saved from Deal Desk carry their modeled IRR and reopen with their full underwriting; deals added from Market link back to the listing.
       </p>
     </div>
   );
@@ -199,9 +217,9 @@ function StageSelect({ value, onChange, name }: { value: PipelineStage; onChange
   );
 }
 
-function DealCard({ d, approval, onOpen, onStage, onListing }: { d: DealRow; approval?: ApprovalStatus; onOpen: () => void; onStage: (s: PipelineStage) => void; onListing?: () => void }) {
+function DealCard({ d, approval, onOpen, onStage, onListing, members }: { d: DealRow; approval?: ApprovalStatus; onOpen: () => void; onStage: (s: PipelineStage) => void; onListing?: () => void; members: WorkspaceUser[] }) {
   const openable = !!d.hasMemo;
-  const owner = USERS.find((u) => u.name === d.owner);
+  const owner = members.find((u) => u.name === d.owner);
   return (
     <article className="rounded-lg bg-white p-3 shadow-[0_1px_2px_rgba(28,26,23,0.05)] ring-1 ring-slate-200 transition-shadow hover:shadow-[0_4px_14px_-6px_rgba(28,26,23,0.2)]">
       <div className="flex items-start justify-between gap-2">

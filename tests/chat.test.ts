@@ -76,13 +76,13 @@ describe('voice tasks', () => {
   it('speaks with the speech model and returns WAV', async () => {
     const pcm = Buffer.alloc(480).toString('base64');
     const fetchImpl = vi.fn().mockResolvedValue(gemini([{ inlineData: { mimeType: 'audio/L16;codec=pcm;rate=24000', data: pcm } }]));
-    const r = await handleAIRequest(post({ task: 'speak', input: { text: 'Hello there', voice: 'Puck' } }), ENV, deps(fetchImpl));
+    const r = await handleAIRequest(post({ task: 'speak', input: { text: 'Hello there', voice: 'Sulafat' } }), ENV, deps(fetchImpl));
     expect(r.status).toBe(200);
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toContain('/tts-model:generateContent');
     const sent = JSON.parse(init.body);
     expect(sent.generationConfig.responseModalities).toEqual(['AUDIO']);
-    expect(sent.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe('Puck');
+    expect(sent.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe('Sulafat');
     expect(sent.systemInstruction).toBeUndefined();
     const wav = Buffer.from((r.body.data as { audio: string }).audio, 'base64');
     expect(wav.subarray(0, 4).toString('ascii')).toBe('RIFF');

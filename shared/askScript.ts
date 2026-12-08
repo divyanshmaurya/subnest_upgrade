@@ -1,4 +1,4 @@
-// Scripted answers for the suggested questions, so Ask SubNest works in Demo mode and when live
+// Scripted answers for the suggested questions, so Ask SubNest still works when
 // AI is unavailable. Each script calls the same tools the live model would call, over the same
 // data, and writes the answer from their results with a fixed template. Nothing is hard-coded:
 // edit a figure in Deal Desk and the scripted answer changes with it.
@@ -177,11 +177,11 @@ export function scriptedAnswer(input: AskInput): AskAnswer | null {
   };
 }
 
-/** What Demo mode says for a question it has no script for. */
+/** What Ask says, with the AI service down, for a question it has no built-in answer for. */
 export function unscriptedAnswer(): AskAnswer {
   return {
     answer:
-      'In Demo mode, Ask SubNest answers the suggested questions only, computed from the app data with the same tools the live model uses. Switch to Live AI to ask anything else.',
+      'The AI service is unavailable right now, so Ask SubNest can only answer the suggested questions, computed from your data with the same tools the AI uses. Try again in a minute.',
     answered: false,
     sources: [],
     toolCalls: [],

@@ -1,7 +1,7 @@
 // The SubNest assistant: a chat panel available on every workspace screen, with a hands-free
 // voice mode. Text goes through the `chat` task (Gemini with the same data tools as Ask);
 // voice records the microphone, transcribes it with Gemini, answers, and reads the answer
-// aloud with a Gemini voice. In Demo mode the browser's own speech engines stand in.
+// aloud with a Gemini voice. If Gemini is unavailable the browser's own speech engines stand in.
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { askAI, useAIMode } from '../lib/askAI';
@@ -84,7 +84,7 @@ function AnswerMeta({ m }: { m: Msg }) {
   if (!a) return null;
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-      {m.mode === 'fallback' && <Badge tone="neutral" title={m.note}>Demo answer</Badge>}
+      {m.mode === 'fallback' && <Badge tone="neutral" title={m.note}>Built-in answer</Badge>}
       {a.toolCalls.length > 0 &&
         (a.grounding.ungrounded.length === 0 ? (
           <Badge tone="ok" title="Every number in the answer appears in the tool results.">
@@ -304,7 +304,7 @@ export function ChatAssistant() {
         setInterim('');
         return words;
       }
-      throw new Error(live ? 'This browser cannot record audio.' : 'Voice in Demo mode needs a browser with speech recognition (Chrome, Edge or Safari). Switch to Live AI to use Gemini voice.');
+      throw new Error(live ? 'This browser cannot record audio.' : 'The AI voice service is unavailable, and this browser has no built-in speech recognition. Try Chrome, Edge or Safari, or type your question.');
     },
     [live],
   );
@@ -384,7 +384,7 @@ export function ChatAssistant() {
     }
   };
 
-  const voiceEngine = live ? `Gemini voice${ai.model ? ` · ${ai.model}` : ''}` : 'Browser voice · Demo mode';
+  const voiceEngine = live ? 'Gemini voice' : 'Browser voice (AI unavailable)';
 
   if (!open) {
     return (
@@ -419,7 +419,7 @@ export function ChatAssistant() {
           <div className="font-serif text-[16px] leading-tight">SubNest Assistant</div>
           <div className="flex items-center gap-1.5 text-[11.5px] text-ink-200">
             <span className={cx('size-1.5 rounded-full', live ? 'bg-emerald-400' : 'bg-brass-400')} />
-            {live ? 'Live AI · Gemini' : ai.status === 'checking' ? 'Connecting…' : 'Demo mode · scripted answers'}
+            {live ? 'AI ready' : ai.status === 'checking' ? 'Connecting…' : 'AI unavailable · limited answers'}
           </div>
         </div>
         {msgs.length > 0 && (

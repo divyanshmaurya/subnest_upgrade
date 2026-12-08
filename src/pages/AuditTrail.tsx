@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useWorkspace } from '../state/Workspace';
+import { initialsOf, useWorkspace } from '../state/Workspace';
 import { auditCsv, type AuditCategory } from '../../shared/audit';
 import { Badge, Button, Card, PageHeader, cx } from '../components/ui';
 
@@ -31,7 +31,6 @@ export function AuditTrail() {
   const ws = useWorkspace();
   const [cat, setCat] = useState<AuditCategory | 'all'>('all');
   const [q, setQ] = useState('');
-  const [confirmReset, setConfirmReset] = useState(false);
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return ws.audit.filter(
@@ -63,27 +62,6 @@ export function AuditTrail() {
             <Button size="sm" onClick={download} disabled={list.length === 0}>
               Export CSV
             </Button>
-            {confirmReset ? (
-              <span className="flex items-center gap-1.5">
-                <Button
-                  size="sm"
-                  variant="primary"
-                  onClick={() => {
-                    ws.reset();
-                    setConfirmReset(false);
-                  }}
-                >
-                  Reset demo data
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setConfirmReset(false)}>
-                  Cancel
-                </Button>
-              </span>
-            ) : (
-              <Button size="sm" variant="ghost" onClick={() => setConfirmReset(true)}>
-                Reset workspace…
-              </Button>
-            )}
           </>
         }
       />
@@ -116,7 +94,7 @@ export function AuditTrail() {
           <div className="px-5 py-12 text-center">
             <p className="text-[14px] font-semibold text-slate-800">{ws.audit.length === 0 ? 'Nothing recorded yet' : 'No entries match'}</p>
             <p className="mt-1 text-[13px] text-slate-500">
-              {ws.audit.length === 0 ? 'Underwrite the sample memo in Deal Desk, then come back: each step shows up here.' : 'Try another filter or search.'}
+              {ws.audit.length === 0 ? 'Every extraction, edit, memo, approval and stage change your team makes will be recorded here.' : 'Try another filter or search.'}
             </p>
           </div>
         ) : (
@@ -130,10 +108,7 @@ export function AuditTrail() {
                   title={`${e.userName} · ${e.role}`}
                   className="mt-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-ink-100 text-[10.5px] font-bold text-ink-800"
                 >
-                  {e.userName
-                    .split(' ')
-                    .map((p) => p[0])
-                    .join('')}
+                  {initialsOf(e.userName)}
                 </span>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px]">
@@ -151,7 +126,7 @@ export function AuditTrail() {
         )}
       </Card>
       <p className="text-[12px] text-slate-500">
-        In this demo the trail is kept in your browser. A production deployment would write it to an append-only store on the server.
+        Stored on the server in an append-only log for your workspace: entries can’t be edited after the fact or deleted. Showing the latest 500.
       </p>
     </div>
   );

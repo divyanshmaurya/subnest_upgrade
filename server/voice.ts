@@ -7,9 +7,13 @@ import { TRANSCRIBE_PROMPT } from './prompts.js';
 import { TaskInputError, TaskOutputError, type TaskContext } from './tasks.js';
 
 export const DEFAULT_TTS_MODEL = 'gemini-3.8-flash-tts';
+/** Kore: Gemini's firm, clear female voice. Directed below to an American professional delivery. */
 export const DEFAULT_VOICE = 'Kore';
-/** Prebuilt voices the client may pick from. */
-export const VOICES = ['Kore', 'Puck', 'Charon', 'Zephyr', 'Fenrir', 'Leda', 'Aoede', 'Orus'];
+/** Female prebuilt voices the client may pick from. */
+export const VOICES = ['Kore', 'Sulafat', 'Erinome', 'Aoede', 'Zephyr', 'Leda'];
+/** Style direction for the speech model. */
+export const VOICE_STYLE =
+  'Read this aloud as a female American professional: a commercial real estate advisor briefing a client. General American accent, calm, confident and warm, measured pace, crisp on numbers. Read only the text after the colon';
 
 const AUDIO_TYPES = ['audio/wav', 'audio/webm', 'audio/ogg', 'audio/mp3', 'audio/mpeg', 'audio/aac', 'audio/flac', 'audio/m4a', 'audio/mp4'];
 
@@ -43,7 +47,7 @@ export async function runSpeak(input: unknown, ctx: TaskContext): Promise<SpeakO
   const r = await generate({
     apiKey: ctx.apiKey,
     model: ctx.ttsModel ?? DEFAULT_TTS_MODEL,
-    contents: [{ role: 'user', parts: [{ text: `Say in a clear, friendly, professional tone: ${text}` }] }],
+    contents: [{ role: 'user', parts: [{ text: `${VOICE_STYLE}: ${text}` }] }],
     maxOutputTokens: 8_000,
     speech: { voiceName: voice },
     signal: ctx.signal,

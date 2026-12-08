@@ -22,6 +22,8 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
       GEMINI_MODEL: process.env.GEMINI_MODEL, GEMINI_TTS_MODEL: process.env.GEMINI_TTS_MODEL,
       ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS,
       GEMINI_BASE_URL: process.env.GEMINI_BASE_URL,
+      SUPABASE_URL: process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL,
+      SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY,
     },
   );
   res.statusCode = result.status;

@@ -4,8 +4,6 @@ import { computeDealMetrics, rentRollTotals } from '../shared/deal.js';
 import { quoteAppearsIn } from '../shared/grounding.js';
 import { SYNTHETIC_DEALS, SYNTHETIC_SPECS, findSyntheticMemo } from '../src/data/syntheticDeals.js';
 import { SAMPLE_PIPELINE } from '../src/data/pipeline.js';
-import { AUDIT_SEED } from '../src/data/auditSeed.js';
-import { checkDemoLogin, DEMO_ACCOUNTS } from '../src/data/demoAccounts.js';
 import { SAMPLE_MEMO_TEXT } from '../src/data/sampleMemo.js';
 import { slug } from '../shared/pipeline.js';
 
@@ -52,15 +50,3 @@ describe('synthetic memos', () => {
   });
 });
 
-describe('demo accounts', () => {
-  it('sign in with the listed credentials only', () => {
-    for (const a of DEMO_ACCOUNTS) expect(checkDemoLogin(` ${a.email.toUpperCase()} `, a.password)?.userId).toBe(a.userId);
-    expect(checkDemoLogin(DEMO_ACCOUNTS[0].email, 'wrong')).toBeNull();
-    expect(checkDemoLogin('', '')).toBeNull();
-  });
-
-  it('seeded audit history is newest first', () => {
-    const times = AUDIT_SEED.map((e) => Date.parse(e.at));
-    expect([...times].sort((a, b) => b - a)).toEqual(times);
-  });
-});

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "SubNest \u2014 AI for commercial real estate (prototype, sample data)",
+  "description": "SubNest — AI for commercial real estate (prototype, sample data)",
   "engines": {
     "node": ">=20.19"
   },
@@ -22,6 +22,7 @@
     "@electric-sql/pglite": "^0.6.2",
     "@fontsource-variable/fraunces": "^5.3.1",
     "@fontsource-variable/manrope": "^5.3.2",
+    "@supabase/supabase-js": "^2.120.0",
     "fflate": "^0.8.3",
     "leaflet": "^1.9.4",
     "pdfjs-dist": "^5.7.284",

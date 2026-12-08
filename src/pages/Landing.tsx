@@ -8,7 +8,7 @@ import { cx } from '../components/ui';
 // roadmap is labelled as such. No customer logos, testimonials or usage numbers.
 
 const SALES_EMAIL = (import.meta.env.VITE_SALES_EMAIL as string | undefined)?.trim() || '';
-const demoMail = SALES_EMAIL ? `mailto:${SALES_EMAIL}?subject=${encodeURIComponent('SubNest demo request')}` : '';
+const demoMail = SALES_EMAIL ? `mailto:${SALES_EMAIL}?subject=${encodeURIComponent('SubNest walkthrough')}` : '';
 
 function Cta({ href, children, variant = 'primary', className }: { href: string; children: ReactNode; variant?: 'primary' | 'ghostDark' | 'secondary'; className?: string }) {
   const look = {
@@ -114,9 +114,14 @@ export default function Landing() {
             <a href="#method" className="hover:text-white">Method</a>
             <a href="#governance" className="hover:text-white">Governance</a>
           </nav>
-          <Cta href="/app#pipeline" variant="ghostDark" className="h-9 px-4 text-[13.5px]">
-            Open the demo
-          </Cta>
+          <div className="flex items-center gap-2">
+            <a href="/app" className="hidden px-3 text-[13.5px] font-semibold text-ink-100 hover:text-white sm:inline">
+              Sign in
+            </a>
+            <Cta href="/app?signup" variant="ghostDark" className="h-9 px-4 text-[13.5px]">
+              Get started
+            </Cta>
+          </div>
         </div>
       </header>
 
@@ -135,8 +140,8 @@ export default function Landing() {
               team spends its time on judgment, not on retyping a rent roll.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Cta href="/app#pipeline">
-                Open the live demo <Arrow />
+              <Cta href="/app?signup">
+                Create your workspace <Arrow />
               </Cta>
               {demoMail && (
                 <Cta href={demoMail} variant="ghostDark">
@@ -144,7 +149,7 @@ export default function Landing() {
                 </Cta>
               )}
             </div>
-            <p className="mt-4 text-[12.5px] text-ink-300">Synthetic data only. Demo sign-in details are on the sign-in page.</p>
+            <p className="mt-4 text-[12.5px] text-ink-300">Sign up with email or Google. Invite your team once you’re in.</p>
           </div>
 
           {/* Product frame */}
@@ -221,9 +226,9 @@ export default function Landing() {
           </div>
           <div className="mt-10 flex flex-wrap items-center gap-4">
             <Cta href="/app/market">
-              Open the Market demo <Arrow />
+              Explore the Market <Arrow />
             </Cta>
-            <span className="text-[12.5px] text-slate-500">Fictional sample data: real neighborhoods, invented buildings, owners and brokers.</span>
+            <span className="text-[12.5px] text-slate-500">Market listings are sample data (real neighborhoods, invented buildings) until a live feed is connected.</span>
           </div>
         </div>
       </section>
@@ -307,11 +312,11 @@ export default function Landing() {
         <div className="relative mx-auto max-w-[1200px] overflow-hidden rounded-3xl bg-ink-950 px-7 py-14 text-white sm:px-14">
           <Skyline className="pointer-events-none absolute right-0 bottom-0 hidden w-[460px] text-ink-800 md:block" />
           <div className="relative max-w-[560px]">
-            <h2 className="font-serif text-[34px] leading-[1.1] font-medium tracking-[-0.02em] sm:text-[42px]">Underwrite a sample deal in a couple of minutes.</h2>
-            <p className="mt-4 text-[16px] leading-relaxed text-ink-200">Sign in with a demo account, pick a deal from the pipeline and press Underwrite. Nothing to install.</p>
+            <h2 className="font-serif text-[34px] leading-[1.1] font-medium tracking-[-0.02em] sm:text-[42px]">Underwrite your next deal in minutes.</h2>
+            <p className="mt-4 text-[16px] leading-relaxed text-ink-200">Create a workspace, upload an offering memo and get a reconciled rent roll, returns model and IC memo draft. Nothing to install; sample memos are there if you want to try it first.</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Cta href="/app#pipeline">
-                Open the live demo <Arrow />
+              <Cta href="/app?signup">
+                Get started <Arrow />
               </Cta>
               {demoMail && (
                 <Cta href={demoMail} variant="ghostDark">
@@ -329,7 +334,11 @@ export default function Landing() {
             <Wordmark />
             <span>Built by Divyansh Maurya</span>
           </div>
-          <span>The demo uses fictional buildings, tenants and figures. Not investment advice.</span>
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            <span>Not investment advice.</span>
+            <a href="/terms" className="hover:text-slate-700">Terms</a>
+            <a href="/privacy" className="hover:text-slate-700">Privacy</a>
+          </span>
         </div>
       </footer>
     </div>
