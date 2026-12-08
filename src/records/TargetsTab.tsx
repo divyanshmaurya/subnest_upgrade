@@ -237,7 +237,7 @@ export function TargetsTab({ data, onOpen, selected, onAdd, inPipeline }: { data
         </Note>
       )}
 
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <Card
           title={showAll ? `Top ${rows.length} targets` : `Top ${TOP_N} targets`}
           subtitle="Real buildings in your buy box ranked by the points of the public-record signals that fired. Every point is explained: open a row."

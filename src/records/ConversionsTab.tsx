@@ -117,7 +117,7 @@ export function ConversionsTab({ data, onOpen, selected, onUnderwrite }: { data:
               <input type="checkbox" checked={hideFiled} onChange={(e) => setHideFiled(e.target.checked)} /> Hide already filed
             </label>
           </div>
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
             <Card title={`${fmtInt(rows.length)} eligible buildings`} subtitle="Built 1990 or earlier, 10% or less residential today, in a district that permits housing. Ranked by the physical score from city-record fields." bodyClassName="px-0 py-0">
               {rows.length === 0 ? (
                 <p className="px-5 py-6 text-[13px] text-slate-600">No eligible building matches these filters.</p>

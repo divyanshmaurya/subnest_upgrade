@@ -214,7 +214,7 @@ export function BuildingsTab({ data, onOpen, selected }: { data: RecordsData; on
       {view === 'sales' ? (
         <SalesView data={data} onOpen={onOpen} />
       ) : (
-        <div className="grid gap-3 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[240px_minmax(0,1fr)]">
           <aside className={cx('space-y-2.5 rounded-xl bg-white px-3.5 py-3 ring-1 ring-slate-200 lg:block', showFilters ? 'block' : 'hidden')} aria-label="Building filters">
             <fieldset>
               <legend className="text-[11.5px] font-medium text-slate-600">Asset class</legend>

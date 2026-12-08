@@ -191,7 +191,7 @@ export function DebtTab({ data, onOpen, selected, onLoanPurchase }: { data: Reco
               {fmtInt(groups.buildings.length)} buildings matched · {fmtInt(groups.unmatched.length)} loans not matched
             </span>
           </div>
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
             <Card title={`${fmtInt(filtered.length)} securitized loans on New York City properties`} subtitle="From servicer reports filed with the SEC. Covers loans in public CMBS trusts only; one loan can be split across several trusts." bodyClassName="px-0 py-0">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[900px] text-[12px]">
