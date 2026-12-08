@@ -13,7 +13,6 @@ import { Pipeline } from './pages/Pipeline';
 import { AuditTrail } from './pages/AuditTrail';
 import { checkLiveAI } from './lib/askAI';
 import { ChatAssistant } from './components/ChatAssistant';
-import { MarketProvider } from './market/MarketState';
 import { PortfolioProvider } from './state/Portfolio';
 import { RecordsProvider } from './records/RecordsState';
 import { Skeleton } from './market/bits';
@@ -165,7 +164,6 @@ function Workspace() {
 
   return (
     <RecordsProvider>
-    <MarketProvider active={visited.has('market') || visited.has('data')}>
     <div className="min-h-dvh lg:pl-60">
       <Sidebar tab={tab} onTab={selectTab} onHow={() => setHowOpen(true)} howOpen={howOpen} onTeam={() => setTeamOpen(true)} />
       <div className="flex min-h-dvh flex-col">
@@ -216,7 +214,6 @@ function Workspace() {
       <TeamPanel open={teamOpen} onClose={closeTeam} />
       <ChatAssistant />
     </div>
-    </MarketProvider>
     </RecordsProvider>
   );
 }

@@ -45,8 +45,8 @@ function Terms() {
       />
       <H>Your content</H>
       <P>Documents, deals, memos and notes you add stay yours. You grant us only the rights needed to host, process and display them to your workspace, including sending document text to our AI provider to produce extractions, answers and drafts. Only upload material you have the right to use.</P>
-      <H>Market data</H>
-      <P>Listings, comparable sales and market statistics shown in the Market section are sample data for evaluation until your workspace connects a live data feed. They describe fictional properties and must not be relied on as facts about real buildings.</P>
+      <H>Public records</H>
+      <P>Building, ownership, deed, mortgage, benchmarking, lien, filing and securitized-loan facts come from public sources and are shown as published, with their source and the date they were checked. Public records can be late, incomplete or wrong; verify anything you rely on with the original record. Listings and asking rents you import stay in your workspace.</P>
       <H>Not investment advice</H>
       <P>SubNest is an analysis tool. AI-generated text can be wrong; every figure is computed in code and traced to its source so you can check it. Investment decisions, and verifying the data behind them, remain your responsibility. Nothing in SubNest is investment, legal, tax or financial advice.</P>
       <H>Acceptable use</H>

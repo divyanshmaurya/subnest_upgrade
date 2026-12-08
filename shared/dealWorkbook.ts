@@ -44,7 +44,7 @@ export function dealWorkbook(o: {
   const summary: Cell[][] = [
     [{ v: `${name} — underwriting summary`, title: true }],
     [`Source: ${o.sourceLabel || 'offering memo'}. Rent roll as of ${fmtDate(m.asOf)}. Exported ${fmtDate(o.generatedOn)}.`],
-    ['Figures were extracted by AI with source quotes and computed by SubNest in code. Prototype; sample data; not investment advice.'],
+    ['Figures were extracted by AI with source quotes and computed by SubNest in code. Not investment advice.'],
     [],
     [B('Property')],
     ...FIELD_DEFS.filter((d) => d.group === 'property').map((d) => [d.label, strField(ex.fields[d.key]) ?? '—'] as Cell[]),

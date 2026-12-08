@@ -7,15 +7,14 @@ import { scoreMarket } from '../shared/marketAnalytics.js';
 import { DEFAULT_BUY_BOX } from '../shared/marketScore.js';
 import { EMPTY_FILTER, filterListings } from '../shared/marketQuery.js';
 import { bundledParse, filterChips, normalizeParse, parseContextFor, parseMarketQueryRules, SUGGESTED_QUERIES } from '../shared/marketParse.js';
-import { checkNumbersGrounded } from '../shared/grounding.js';
 import { chatFallback } from '../src/lib/chatFallback.js';
 import { getFallback } from '../src/lib/fallbacks.js';
+import { ASK_RECORDS } from './fixtures/askRecords.js';
 
 const nyc = getDataset('nyc');
 const ctx = parseContextFor(nyc);
-const scored = scoreMarket(nyc, DEFAULT_BUY_BOX.nyc);
 const parse = (q: string) => parseMarketQueryRules(q, ctx).filter;
-const data = (marketId: 'nyc' | 'london' = 'nyc'): AskData => ({ today: '2026-12-07', deal: null, buildings: [], suites: [], inquiries: [], market: { marketId } });
+const data = (): AskData => ({ today: '2026-12-07', deal: null, buildings: [], suites: [], inquiries: [] });
 
 describe('plain-English search: rule parser', () => {
   it('agrees with every bundled parse of the suggested questions, and each finds listings', () => {
@@ -87,60 +86,39 @@ describe('plain-English search: live task', () => {
   });
 });
 
-describe('assistant market tools', () => {
-  it('are registered', () => {
-    for (const t of ['searchListings', 'compsFor', 'marketStats', 'topMatches']) expect(ASK_TOOL_NAMES).toContain(t);
+describe('assistant public-record tools', () => {
+  const rd = (): AskData => ({ ...data(), records: ASK_RECORDS });
+  it('are registered, and the sample market tools are gone', () => {
+    for (const t of ['findBuilding', 'topTargets', 'conversionCandidates', 'loansComingDue', 'portfolioSummary']) expect(ASK_TOOL_NAMES).toContain(t);
+    for (const t of ['searchListings', 'compsFor', 'marketStats', 'topMatches']) expect(ASK_TOOL_NAMES).not.toContain(t);
   });
 
-  it('searchListings matches the Market page filter and returns the SQL', () => {
-    const out = runAskTool('searchListings', { assetClasses: ['office'], districts: ['brooklyn'], occMax: 0.8 }, data());
-    const r = out.result as { matchCount: number; sql: string; listings: { id: string }[] };
-    const expected = filterListings(scored, { ...EMPTY_FILTER, assetClasses: ['office'], districts: ['Brooklyn'], occMax: 0.8 });
-    expect(r.matchCount).toBe(expected.length);
-    expect(r.listings.map((l) => l.id)).toEqual(expected.slice(0, 8).map((s) => s.fact.id));
-    expect(r.sql).toMatch(/FROM listing_facts/);
-    expect(out.sources.some((s) => s.kind === 'listing')).toBe(true);
+  it('findBuilding returns the named building with its record facts', () => {
+    const r = runAskTool('findBuilding', { address: '100 Test Street' }, rd()).result as { buildings: { bbl: string; reportedOccupancy: string }[] };
+    expect(r.buildings[0]!.bbl).toBe('1000000001');
+    expect(r.buildings[0]!.reportedOccupancy).toMatch(/82%/);
   });
 
-  it('compsFor, marketStats and topMatches return computed values', () => {
-    const top = runAskTool('topMatches', { limit: 3 }, data()).result as { matches: { id: string; fitScore: number }[] };
-    expect(top.matches).toHaveLength(3);
-    const comps = runAskTool('compsFor', { listing: top.matches[0]!.id }, data()).result as { comps: unknown[]; gap: string };
-    expect(comps.comps.length).toBeGreaterThanOrEqual(5);
-    expect(comps.gap).toMatch(/below|above/);
-    const stats = runAskTool('marketStats', { assetClass: 'office', district: 'Brooklyn' }, data()).result as { submarkets: { district: string }[] };
-    expect(stats.submarkets.length).toBeGreaterThan(0);
-    expect(stats.submarkets.every((s) => s.district === 'Brooklyn')).toBe(true);
-    expect((runAskTool('compsFor', { listing: 'nope-nope' }, data()).result as { error?: string }).error).toBeTruthy();
-    expect((runAskTool('searchListings', {}, { ...data(), market: undefined }).result as { error?: string }).error).toBeTruthy();
+  it('loansComingDue keeps only loans inside the window', () => {
+    const r = runAskTool('loansComingDue', { months: 24 }, rd()).result as { count: number; totalBalance: string };
+    expect(r.count).toBe(1);
+    expect(r.totalBalance).toBe('$85.0M');
   });
 
-  it('London works in local units', () => {
-    const r = runAskTool('searchListings', { assetClasses: ['office'] }, data('london')).result as { listings: { askingPrice: string; pricePerArea: string }[] };
-    expect(r.listings[0]!.askingPrice).toMatch(/^£/);
-    expect(r.listings[0]!.pricePerArea).toMatch(/sq m/);
+  it('tools say so when the records are not loaded', () => {
+    expect((runAskTool('topTargets', {}, data()).result as { error?: string }).error).toMatch(/not loaded/);
   });
 
-  it('Demo-mode chat answers "best value-add office deals in Brooklyn" from the tool, fully grounded', () => {
-    const { data: a, note } = chatFallback({ question: 'Best value-add office deals in Brooklyn', history: [], data: data() });
-    expect(note).toMatch(/searchListings/);
-    expect(a.answered).toBe(true);
-    expect(a.answer).toMatch(/of 2,?499 listings/);
-    expect(a.grounding.ungrounded).toEqual([]);
-    const ids = filterListings(scored, { ...EMPTY_FILTER, assetClasses: ['office'], districts: ['Brooklyn'], occMax: 0.8 }).slice(0, 5).map((s) => s.fact.id);
-    for (const id of ids) expect(a.answer).toContain(id);
+  it('chat without the AI service answers target and conversion questions from the tools, grounded', () => {
+    for (const [q, tool] of [['What are the top targets today?', 'topTargets'], ['Which buildings are conversion candidates?', 'conversionCandidates'], ['Which loans are maturing soon?', 'loansComingDue']] as const) {
+      const { data: a, note } = chatFallback({ question: q, history: [], data: rd() });
+      expect(note, q).toMatch(tool);
+      expect(a.grounding.ungrounded, q).toEqual([]);
+    }
   });
 
   it('pipeline questions still go to the pipeline tool', () => {
-    const { note } = chatFallback({ question: 'How is the pipeline looking?', history: [], data: { ...data(), pipeline: [] } });
-    expect(note).not.toMatch(/searchListings/);
-  });
-
-  it('market answers in chat pass the grounding check for every suggested question', () => {
-    for (const q of SUGGESTED_QUERIES.filter((x) => x.market === 'nyc')) {
-      const { data: a } = chatFallback({ question: q.text, history: [], data: data() });
-      expect(checkNumbersGrounded(a.answer, { x: 1 }).checked).toBeGreaterThan(0);
-      expect(a.grounding.ungrounded, q.text).toEqual([]);
-    }
+    const { note } = chatFallback({ question: 'How is the pipeline looking?', history: [], data: { ...rd(), pipeline: [] } });
+    expect(note).not.toMatch(/topTargets/);
   });
 });

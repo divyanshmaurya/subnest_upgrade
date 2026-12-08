@@ -41,7 +41,7 @@ import type {
   Suite,
 } from './types.js';
 import { FIELD_DEFS } from './types.js';
-import { MARKET_TOOLS, type AskMarket } from './marketAskTools.js';
+import { RECORDS_TOOLS, type AskRecords } from './recordsAskTools.js';
 
 // ------------------------------------------------------------------ data
 
@@ -60,8 +60,8 @@ export interface AskData {
   inquiries: AskInquiry[];
   /** The firm's acquisitions pipeline (optional: the chat assistant sends it). */
   pipeline?: AskPipelineDeal[];
-  /** The selected market and buy box (optional): enables the market tools. */
-  market?: AskMarket;
+  /** A digest of the public records the screens computed (optional): enables the records tools. */
+  records?: AskRecords;
 }
 
 export interface AskPipelineDeal {
@@ -776,7 +776,7 @@ const TOOLS: Record<string, { decl: ToolDeclaration; run: Runner }> = {
   },
 };
 
-Object.assign(TOOLS, MARKET_TOOLS);
+Object.assign(TOOLS, RECORDS_TOOLS);
 
 export const ASK_TOOL_DECLARATIONS: ToolDeclaration[] = Object.values(TOOLS).map((t) => t.decl);
 export const ASK_TOOL_NAMES = Object.keys(TOOLS);
@@ -807,9 +807,9 @@ export function describeAskData(data: AskData): string {
     `Leasing inbox: ${data.inquiries.length} inquiries, ${data.inquiries.filter((q) => q.extraction).length} analyzed.`,
   );
   if (data.pipeline?.length) lines.push(`Acquisitions pipeline: ${data.pipeline.length} deals (listPipelineDeals).`);
-  if (data.market)
+  if (data.records)
     lines.push(
-      `Market database: active for-sale listings, closed sales and loans for ${data.market.marketId === 'london' ? 'London (GBP, square metres)' : 'New York City (USD, square feet)'}, fictional sample data, scored against the user's buy box (searchListings, compsFor, marketStats, topMatches).`,
+      `Public records: ${data.records.buildingCount.toLocaleString('en-US')} Manhattan commercial buildings from city, county and SEC filings${data.records.checkedAt ? `, checked ${data.records.checkedAt.slice(0, 10)}` : ''}; ${data.records.named.length} named in the question or open on screen (findBuilding, topTargets, conversionCandidates, loansComingDue, portfolioSummary).`,
     );
   return lines.join('\n');
 }

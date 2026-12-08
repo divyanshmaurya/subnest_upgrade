@@ -9,7 +9,7 @@ export const SAFEGUARDS = [
   },
   {
     title: 'The code calculates',
-    short: 'Cap rate, WALT, rollover, DSCR, lead scores and suite matches are tested TypeScript functions. The model never does arithmetic.',
+    short: 'Cap rate, WALT, rollover, DSCR, target scores, the conversion screen and suite matches are tested TypeScript functions. The model never does arithmetic.',
     body: 'Cap rates, WALT, rollover, DSCR, lead scores and suite matches are computed by tested TypeScript functions, never by the model. Hover or tap any number to see its formula or source.',
   },
   {
@@ -86,7 +86,7 @@ export function HowItWorks({ open, onClose }: { open: boolean; onClose: () => vo
           ))}
         </ol>
         <footer className="border-t border-slate-200 bg-slate-50 px-6 py-4 text-[12px] leading-relaxed text-slate-500">
-          Prototype. All names, buildings and figures are fictional sample data. Not investment advice.
+          Public records are shown as published, with their source and the date they were checked. Not investment advice.
         </footer>
       </section>
     </div>

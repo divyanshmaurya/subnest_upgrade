@@ -15,6 +15,7 @@ import { SAMPLE_INQUIRY_EXTRACTIONS } from './fixtures/inquiryExtractions.js';
 import type { AskData } from '../shared/askTools.js';
 import { getDataset } from '../shared/marketDataset.js';
 import { parseContextFor, type MarketQueryParse } from '../shared/marketParse.js';
+import { ASK_RECORDS } from './fixtures/askRecords.js';
 
 const env = { ...loadEnv('development', process.cwd(), ''), ...process.env };
 const key = env.GEMINI_API_KEY;
@@ -90,11 +91,11 @@ describe.skipIf(!key)('live Gemini', () => {
     expect(f.priceMax).toBe(30_000_000);
     expect(f.signals).toContain('below_comps');
 
-    const data: AskData = { today: '2026-12-07', deal: null, buildings: BUILDINGS, suites: SUITES, inquiries: [], market: { marketId: 'nyc' } };
-    const c = await handleAIRequest({ method: 'POST', headers, body: { task: 'chat', input: { question: 'Best value-add office deals in Brooklyn', history: [], data } } }, live, deps);
+    const data: AskData = { today: '2026-12-07', deal: null, buildings: BUILDINGS, suites: SUITES, inquiries: [], records: ASK_RECORDS };
+    const c = await handleAIRequest({ method: 'POST', headers, body: { task: 'chat', input: { question: 'What are the top acquisition targets today?', history: [], data } } }, live, deps);
     expect(c.status, JSON.stringify(c.body)).toBe(200);
     const a = c.body.data as AskAnswer;
-    expect(a.toolCalls.some((t) => t.name === 'searchListings')).toBe(true);
+    expect(a.toolCalls.some((t) => t.name === 'topTargets')).toBe(true);
     expect(a.grounding.ungrounded).toEqual([]);
   });
 });

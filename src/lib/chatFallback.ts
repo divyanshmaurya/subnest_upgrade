@@ -7,59 +7,48 @@ import { dedupeSources, scriptedAnswer } from '../../shared/askScript';
 import { runAskTool } from '../../shared/askTools';
 import { checkNumbersGrounded } from '../../shared/grounding';
 import type { AskAnswer } from '../../shared/types';
-import { getDataset } from '../../shared/marketDataset';
-import { parseContextFor, parseMarketQueryRules } from '../../shared/marketParse';
-import { SIGNAL_DEFS } from '../../shared/marketSignals';
-
-const MARKET_WORDS = /\b(listings?|for sale|on the market|buy ?box|top matches|value[- ]add|submarkets?|office|retail|multifamily|apartments|mixed[- ]use|hotels?|industrial|warehouses?|development sites?|air rights|motivated|distressed|price cuts?|below comps|loans? maturing)\b/i;
-
-interface ListingRow {
-  id: string;
-  name: string;
-  assetClass: string;
-  submarket: string;
-  askingPrice: string;
-  capRate: string;
-  occupancy: string;
-  fitScore: number;
-  versusComps: string;
-  signals: string[];
-}
-
-/** Built-in market answer: the rule parser turns the question into searchListings arguments. */
-function marketAnswer(input: ChatInput): { data: AskAnswer; note: string } | null {
-  const mk = input.data.market;
-  if (!mk) return null;
-  const ds = getDataset(mk.marketId);
-  const ctx = parseContextFor(ds);
-  const top = /\btop matches|best (deals|matches|opportunities) (today|in my buy ?box)\b/i.test(input.question);
-  const tool = top ? 'topMatches' : 'searchListings';
-  let args: Record<string, unknown> = {};
-  if (!top) {
-    const { filter } = parseMarketQueryRules(input.question, ctx);
-    const submarkets = filter.submarketIds.map((id) => ctx.submarkets.find((s) => s.id === id)?.name ?? id);
-    args = { ...filter, submarkets, limit: 5 };
-    delete args.submarketIds;
-  }
+/** Built-in public-record answers: the question picks the tool, the tool's rows become the answer. */
+function recordsAnswer(input: ChatInput): { data: AskAnswer; note: string } | null {
+  const r = input.data.records;
+  if (!r) return null;
+  const q = input.question;
+  let tool: string;
+  if (/conver/i.test(q)) tool = 'conversionCandidates';
+  else if (/matur|coming due|cmbs|securiti|refinanc/i.test(q)) tool = 'loansComingDue';
+  else if (/portfolio|my buildings|our buildings/i.test(q)) tool = 'portfolioSummary';
+  else if (/target|top\b|best (buildings|deals|opportunities)|buy ?box|signals?/i.test(q)) tool = 'topTargets';
+  else if (r.named.length && /\b\d{1,5}\s+\w/.test(q)) tool = 'findBuilding';
+  else return null;
+  const args: Record<string, unknown> = tool === 'findBuilding' ? { address: r.named[0]!.address } : {};
   const out = runAskTool(tool, args, input.data);
-  const r = out.result as { error?: string; matchCount?: number; activeListings?: number; filtersApplied?: string[]; listings?: ListingRow[]; matches?: ListingRow[]; inBuyBox?: number };
-  if (r.error) return null;
-  const rows = (r.listings ?? r.matches ?? []).slice(0, 5);
+  const res = out.result as Record<string, unknown> & { error?: string };
+  if (res.error) return null;
   const lines: string[] = [];
-  if (top) lines.push(`Of the **${r.inBuyBox} listings inside your buy box**, these score highest today:`);
-  else if (r.matchCount === 0) lines.push(`No active listings match ${r.filtersApplied?.length ? r.filtersApplied.join(', ') : 'that'}. Try widening the search on the Market page.`);
-  else
-    lines.push(
-      `**${r.matchCount} of ${r.activeListings} listings** match${r.filtersApplied?.length ? ` ${r.filtersApplied.join(', ')}` : ''}. The highest fit scores:`,
-    );
-  for (const x of rows) {
-    const why = x.signals.length ? ` Signals: ${x.signals.map((s) => s.split(':')[0]!.toLowerCase()).join(', ')}.` : '';
-    lines.push(`- **${x.name}** (${x.id}), ${x.assetClass.toLowerCase()} in ${x.submarket}: ${x.askingPrice}, ${x.capRate} cap, ${x.occupancy} occupied, ${x.versusComps}. Fit ${x.fitScore}.${why}`);
+  type View = Record<string, unknown> & { address: string; bbl: string };
+  const bline = (b: View, extra: string) => `- **${b.address}** (BBL ${b.bbl}): ${extra}`;
+  if (tool === 'topTargets') {
+    const t = res.targets as (View & { targetScore: string; area: string })[];
+    lines.push(`Top ${t.length} targets in your buy box (${res.funnel}):`);
+    for (const b of t) lines.push(bline(b, `${b.area}. ${b.targetScore}.`));
+  } else if (tool === 'conversionCandidates') {
+    const t = res.highestScores as (View & { conversionScreen: string; grossSf: unknown })[];
+    lines.push(`**${res.eligibleBuildings}** office buildings pass the conversion screen. The highest scores:`);
+    for (const b of t) lines.push(bline(b, `${b.conversionScreen}, ${typeof b.grossSf === 'number' ? `${b.grossSf.toLocaleString('en-US')} SF` : 'size not recorded'}.`));
+  } else if (tool === 'loansComingDue') {
+    const t = res.loans as { address: string; balance: string; rate: string; maturity: string; status: string }[];
+    lines.push(`**${res.count}** securitized loans mature between ${String(res.window).replace(' to ', ' and ')}, ${res.totalBalance} in all.`);
+    for (const l of t.slice(0, 5)) lines.push(`- **${l.address}**: ${l.balance} at ${l.rate}, due ${l.maturity}, ${l.status}.`);
+  } else if (tool === 'portfolioSummary') {
+    lines.push(`Your portfolio: **${res.buildings} buildings**, occupancy ${res.occupancy}, NOI ${res.noi}, debt ${res.debt} at ${res.weightedRate}; ${res.maturingWithin24Months} matures within 24 months.`);
+  } else {
+    const b = (res.buildings as Record<string, unknown>[])[0]!;
+    lines.push(`**${b.address}** (BBL ${b.bbl}), ${String(b.type).toLowerCase()} in ${b.area}:`);
+    for (const k of ['grossSf', 'yearBuilt', 'ownerAsRecorded', 'reportedOccupancy', 'lastSale', 'lastMortgage', 'securitizedLoan', 'conversionScreen', 'targetScore'])
+      lines.push(`- ${k.replace(/([A-Z])/g, ' $1').toLowerCase()}: ${typeof b[k] === 'number' ? (b[k] as number).toLocaleString('en-US') : b[k]}`);
   }
-  if (rows.length) lines.push('', 'Open any of them on the Market page to see the formulas, comps and score breakdown. Fictional sample data.');
   const answer = lines.join('\n');
   return {
-    data: { answer, answered: true, sources: dedupeSources(out.sources), toolCalls: [{ name: tool, args }], grounding: checkNumbersGrounded(answer, { question: input.question, results: [out.result], labels: Object.values(SIGNAL_DEFS).map((d) => d.label) }) },
+    data: { answer, answered: true, sources: dedupeSources(out.sources), toolCalls: [{ name: tool, args }], grounding: checkNumbersGrounded(answer, { question: q, results: [out.result] }) },
     note: `scripted answer from the ${tool} tool`,
   };
 }
@@ -67,7 +56,7 @@ function marketAnswer(input: ChatInput): { data: AskAnswer; note: string } | nul
 const plain = (answer: string, answered = true): AskAnswer => ({ answer, answered, sources: [], toolCalls: [], grounding: { checked: 0, ungrounded: [] } });
 
 export const CHAT_INTRO =
-  "Hi, I'm the SubNest assistant. Ask me about the pipeline, listings for sale in the market, the deal open in Deal Desk, its rent roll, returns and debt, the vacant suites or the leasing inquiries. You can type, or press the microphone and talk to me.";
+  "Hi, I'm the SubNest assistant. Ask me about a building by address, today's top targets, conversion candidates, loans coming due, your portfolio, the pipeline, the deal open in Deal Desk, its rent roll, returns and debt, the vacant suites or the leasing inquiries. You can type, or press the microphone and talk to me.";
 
 export function chatFallback(input: ChatInput): { data: AskAnswer; note: string } {
   const q = input.question.trim();
@@ -78,8 +67,8 @@ export function chatFallback(input: ChatInput): { data: AskAnswer; note: string 
     return { data: plain(CHAT_INTRO), note: 'scripted greeting' };
   }
 
-  if (!/pipeline|funnel|open deals/i.test(q) && MARKET_WORDS.test(q)) {
-    const m = marketAnswer(input);
+  if (!/pipeline|funnel|open deals/i.test(q)) {
+    const m = recordsAnswer(input);
     if (m) return m;
   }
 
@@ -105,7 +94,7 @@ export function chatFallback(input: ChatInput): { data: AskAnswer; note: string 
 
   return {
     data: plain(
-      'The AI service is unavailable right now, so I can only answer the suggested questions, search listings, summarize the pipeline and explain what I do. Try again in a minute for anything else.',
+      'The AI service is unavailable right now, so I can only answer the suggested questions, look up buildings, targets, conversions and loans, summarize the pipeline and explain what I do. Try again in a minute for anything else.',
       false,
     ),
     note: 'a notice: free-form chat needs the AI service',

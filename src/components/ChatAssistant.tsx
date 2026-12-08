@@ -22,7 +22,7 @@ import {
 import { useDeal } from '../state/DealState';
 import { useLeasing } from '../state/LeasingState';
 import { useWorkspace } from '../state/Workspace';
-import { useMarket } from '../market/MarketState';
+import { useAskRecords } from '../records/askDigest';
 import type { AskTurn } from '../../shared/askTools';
 import type { AskAnswer } from '../../shared/types';
 import { MiniMarkdown } from './MiniMarkdown';
@@ -139,7 +139,7 @@ function Orb({ phase, level, onTap }: { phase: Phase; level: number; onTap: () =
 export function ChatAssistant() {
   const ai = useAIMode();
   const ws = useWorkspace();
-  const market = useMarket();
+  const askRecords = useAskRecords();
   const deal = useDeal();
   const l = useLeasing();
   const [open, setOpen] = useState(false);
@@ -221,11 +221,11 @@ export function ChatAssistant() {
             holdYears: d.holdYears,
             approval: ws.approvals[d.id]?.status ?? null,
           })),
-          market: { marketId: market.marketId, buyBox: market.buyBox },
+          records: askRecords(question),
         },
       };
     },
-    [deal.extraction, deal.financing, deal.returnsAssumptions, l.views, l.today, ws.deals, ws.approvals, market.marketId, market.buyBox],
+    [deal.extraction, deal.financing, deal.returnsAssumptions, l.views, l.today, ws.deals, ws.approvals, askRecords],
   );
 
   /** Sends one user turn and returns the assistant's reply text (or null on failure). */
@@ -580,7 +580,7 @@ export function ChatAssistant() {
               <Glyph name="send" className="size-5" />
             </button>
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-400">Answers come from the workspace data through tested calculators. Sample data, not investment advice.</p>
+          <p className="mt-1.5 text-[11px] text-slate-400">Answers come from the public record and your workspace through tested calculators. Not investment advice.</p>
         </form>
       )}
     </section>

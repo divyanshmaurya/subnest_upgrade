@@ -23,7 +23,7 @@ export function PdfButton({ disabled }: { disabled?: boolean }) {
       const cap = MAX_INPUT_CHARS - 200;
       setInfo(
         `Read ${pages} of ${name}: ${pdf.text.length.toLocaleString('en-US')} characters of text.` +
-          (pdf.text.length > cap ? ` Only the first ${cap.toLocaleString('en-US')} are sent to the AI in this prototype, so figures later in the document may be missed.` : ''),
+          (pdf.text.length > cap ? ` Only the first ${cap.toLocaleString('en-US')} are sent to the AI, so figures later in the document may be missed.` : ''),
       );
       await d.runExtraction(pdf.text, `${name} (${pages})`);
     } catch (e) {

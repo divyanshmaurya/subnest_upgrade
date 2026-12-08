@@ -225,8 +225,8 @@ function Reply({ v }: { v: InquiryView }) {
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {sent ? (
           <Note tone="ok" className="flex-1">
-            <span className="font-semibold">Marked as sent</span> at {new Date(v.sentAt!).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Prototype:
-            no email was sent.
+            <span className="font-semibold">Marked as sent</span> at {new Date(v.sentAt!).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. SubNest does not send email:
+            copy the reply into your mail client.
           </Note>
         ) : (
           <>
