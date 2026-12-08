@@ -3,7 +3,7 @@
  * plain file names in public/data/records/) and the hourly AWS function (hashed mode: content-
  * hashed data files in S3, cursors under state/, a lock object, seeding from the bundled copy).
  *
- * Each run takes the sources in table order, checks each publisher's last update first and
+ * Each run takes the sources in table order (sources that failed last run go last), checks each publisher's last update first and
  * fetches only what changed, saves each source as it finishes, and starts no new source with
  * under 3 minutes of budget left. A failed source keeps its previous data and is recorded in
  * runs.json; it never stops the others. Data files are written first and the manifest last.
@@ -56,6 +56,17 @@ export const SOURCES: SourceAdapter<any, any>[] = [
   storefrontsAdapter,
   salesAdapter,
 ];
+
+/**
+ * This run's order: PLUTO first (the others match against its buildings), then the table order,
+ * except that sources that failed in the previous run go last, so one publisher that is down
+ * (and retried until the budget runs out) never keeps the sources after it from loading.
+ */
+export function runOrder<T extends { id: string }>(sources: T[], lastRun: { sources: { id: string; state: string }[] } | null | undefined): T[] {
+  const failed = new Set((lastRun?.sources ?? []).filter((s) => s.state === 'failed').map((s) => s.id));
+  const rank = (s: T, i: number) => (s.id === 'pluto' ? -1 : failed.has(s.id) ? SOURCES.length + i : i);
+  return sources.map((s, i) => ({ s, r: rank(s, i) })).sort((a, b) => a.r - b.r).map((x) => x.s);
+}
 
 export const RESERVE_MS = 3 * 60_000;
 export const LOCK_MS = 15 * 60_000;
@@ -229,7 +240,8 @@ export async function runSync(opts: RunSyncOptions): Promise<RunSyncResult> {
     const ran: string[] = [];
     const skipped: string[] = [];
 
-    for (const adapter of SOURCES) {
+    const lastRun = parse<SyncRuns>(await storage.get('records/runs.json'))?.runs?.[0] ?? null;
+    for (const adapter of runOrder(SOURCES, lastRun)) {
       if (opts.only && !opts.only.includes(adapter.id)) continue;
       const t0 = Date.now();
       const req0 = socrata.requests + http.requests + (sec?.requests ?? 0);

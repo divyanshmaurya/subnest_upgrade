@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { hash8, MemoryStorage } from '../shared/records/storage.js';
-import { runSync } from '../shared/records/runner.js';
+import { runOrder, runSync, SOURCES } from '../shared/records/runner.js';
 import { socrataUrl } from '../shared/records/socrata.js';
 import type { Manifest, RecordFile, SyncRuns } from '../shared/records/types.js';
 
@@ -130,5 +130,18 @@ describe('runSync', () => {
   it('builds Socrata URLs with SoQL parameters', () => {
     const u = socrataUrl('https://data.cityofnewyork.us', '64uk-42ks', { select: 'bbl', where: "borough='MN'", limit: 10, offset: 20 });
     expect(u).toBe('https://data.cityofnewyork.us/resource/64uk-42ks.json?%24select=bbl&%24where=borough%3D%27MN%27&%24limit=10&%24offset=20');
+  });
+});
+
+describe('runOrder', () => {
+  it('keeps the table order with no previous run', () => {
+    expect(runOrder(SOURCES, null).map((s) => s.id)).toEqual(SOURCES.map((s) => s.id));
+  });
+  it('puts sources that failed last run at the end, PLUTO still first', () => {
+    const ids = runOrder(SOURCES, { sources: [{ id: 'acris', state: 'failed' }, { id: 'pluto', state: 'failed' }, { id: 'sec', state: 'deferred' }] }).map((s) => s.id);
+    expect(ids[0]).toBe('pluto');
+    expect(ids[ids.length - 1]).toBe('acris');
+    expect(ids.indexOf('sec')).toBeLessThan(ids.indexOf('acris'));
+    expect(ids.length).toBe(SOURCES.length);
   });
 });
