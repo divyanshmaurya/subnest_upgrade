@@ -1,3 +1,4 @@
+import { NYC_SAMPLE_FUNNEL } from '../../shared/marketConfig';
 import { useEffect, type ReactNode } from 'react';
 import { Wordmark } from '../components/Header';
 import { SAFEGUARDS } from '../components/HowItWorks';
@@ -108,6 +109,7 @@ export default function Landing() {
             <Wordmark tone="onDark" />
           </a>
           <nav aria-label="Site" className="hidden items-center gap-7 text-[14px] font-semibold text-ink-100 md:flex">
+            <a href="#market" className="hover:text-white">Market</a>
             <a href="#product" className="hover:text-white">Product</a>
             <a href="#method" className="hover:text-white">Method</a>
             <a href="#governance" className="hover:text-white">Governance</a>
@@ -181,6 +183,49 @@ export default function Landing() {
             </div>
           ))}
         </dl>
+      </section>
+
+      {/* ------------------------------------------------------- market */}
+      <section id="market" className="scroll-mt-10 py-20 sm:py-24">
+        <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
+          <SectionHead
+            eyebrow="Deal sourcing"
+            title="From every listing to a shortlist"
+            body="Every property for sale in the market in one database, scored against your buy box each morning. Comps, signals and fit scores are computed by code from the rows, and every one shows its formula."
+          />
+          <ol className="mt-12 grid gap-px overflow-hidden rounded-2xl bg-slate-200 ring-1 ring-slate-200 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              [NYC_SAMPLE_FUNNEL.active.toLocaleString('en-US'), 'listings in the database', 'Broker feeds and public records, deduplicated and validated, with an ingest report.'],
+              [NYC_SAMPLE_FUNNEL.inBuyBox.toLocaleString('en-US'), 'inside your buy box', 'Asset class, area and deal size, edited in one panel and saved with an audit entry.'],
+              [String(NYC_SAMPLE_FUNNEL.topMatches), 'top matches today', 'Ranked by a 0–100 fit score: mandate, pricing against comps, and eight signals.'],
+              ['1 click', 'to a screening memo', 'Quick underwrite with the debt sizing and returns code, then into the pipeline.'],
+            ].map(([n, k, v]) => (
+              <li key={k} className="bg-white p-6 sm:p-7">
+                <div className="font-serif text-[40px] leading-none font-medium text-ink-800 tnum">{n}</div>
+                <div className="mt-2 text-[14px] font-bold text-slate-900">{k}</div>
+                <p className="mt-2 text-[13.5px] leading-relaxed text-slate-600">{v}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-8 grid gap-6 md:grid-cols-3">
+            {[
+              ['Why each one is interesting', 'Priced below comps, repeated price cuts, a loan maturing within a year, low occupancy, below-market rents, unused air rights, a motivated seller. Each signal lists its threshold and the rows that fired it.'],
+              ['Ask in plain English', 'Type “retail in Brooklyn under $30M priced below comps”. The AI only turns words into a filter you can edit; the SQL is built by code and every result comes from the database.'],
+              ['One schema, any city', 'New York and London run on the same Postgres schema, ingest rules and scoring. A new market is a configuration row and a feed.'],
+            ].map(([t, b]) => (
+              <div key={t} className="border-t border-slate-300 pt-5">
+                <h3 className="text-[16px] font-bold text-slate-900">{t}</h3>
+                <p className="mt-1.5 text-[14px] leading-relaxed text-slate-600">{b}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-10 flex flex-wrap items-center gap-4">
+            <Cta href="/app/market">
+              Open the Market demo <Arrow />
+            </Cta>
+            <span className="text-[12.5px] text-slate-500">Fictional sample data: real neighborhoods, invented buildings, owners and brokers.</span>
+          </div>
+        </div>
       </section>
 
       {/* ------------------------------------------------------ product */}

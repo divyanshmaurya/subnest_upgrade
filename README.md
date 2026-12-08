@@ -2,6 +2,15 @@
 
 `/` is the product site. `/app` is the workspace for a fictional firm, Harbor Point Capital, with these sections:
 
+- **Market** (`/app/market`): every property for sale in the market, scored against the firm's buy box.
+  - The funnel: active listings, those inside the buy box, the top 12 matches today and what is new since yesterday. The buy box (asset classes, areas, deal size, minimum cap rate, maximum price per area, signals) is edited in a panel, saved in the browser and logged.
+  - Filters, a sortable table and a Leaflet map (OpenStreetMap tiles, with borough outlines drawn locally if the tiles can't load) with a heat layer by submarket. Every search shows its parameterized SQL, and Postgres runs it to confirm the count.
+  - A listing drawer: facts, price history, the loan, the signals that fired (each with formula, threshold and source rows), location-adjusted comps, and the fit score broken down point by point.
+  - Eight signals: priced below comps, repeated price cuts, long time on market, loan maturing within 12 months, low occupancy or heavy rollover, below-market rent, unused development rights, motivated seller.
+  - Quick underwrite with the existing debt-sizing and returns code (in-place and value-add cases), a screening memo that passes the grounding check, and **Add to pipeline** at Screening. Pipeline cards from Market show the fit score and signals and link back.
+  - Plain-English search: the AI returns only a filter object (validated, shown as editable chips); code builds the SQL. Offline, a rule-based parser and bundled parses for the suggested questions stand in. The assistant has `searchListings`, `compsFor`, `marketStats` and `topMatches` tools.
+  - New York (USD, SF) and London (GBP, square metres) on one schema, with a USD/SF view at a labeled sample exchange rate.
+- **Data** (`/app/data`): how the market database is built. Entity diagram, row counts checked against Postgres, data dictionary, sources with freshness, the ingest report (duplicates merged, rows quarantined by rule) and a read-only SQL console with six saved queries.
 - **Pipeline**: the acquisitions funnel (Screening, Underwriting, IC review, LOI, Closed, Passed) as a board or a table. Cap rate and price per SF are computed from each deal's price, NOI and size; open-pipeline and price-weighted cap rate roll up at the top. **Underwrite** on the sample deal opens it in Deal Desk, and **Save to pipeline** in Deal Desk writes back its modeled IRR.
 
 - **Deal Desk**: reads an offering memo (sample, pasted text or PDF). The AI pulls out each figure with the exact quote it came from. TypeScript computes the metrics, checks them against each other, and flags anything for a person to review.
@@ -79,7 +88,11 @@ The key is read only by the serverless function in `api/ai.ts`. It is never sent
 - Protections: POST only, same-origin check, input capped at 24,000 characters, output capped at 4,000 tokens, a per-IP rate limit (20 a minute, in memory, best effort), a 22-second server deadline, and logs that hold only the task name and an error code, never document text.
 - If the API is missing, slow (25 s) or failing, the client shows a bundled or scripted result with the note "Live AI unavailable — showing …".
 
-## 2-minute demo script
+## Demo scripts
+
+The 3-minute Market demo is in [DEMO.md](DEMO.md).
+
+### 2-minute Deal Desk script
 
 0. **(0:00) Product site and Pipeline.** Open `/`, then **Open the live demo**. "This is the firm's pipeline: cap rates are computed, not typed." Click **Underwrite** on The Calloway Building.
 1. **(0:10) Deal Desk.** "This is an offering memo for a 22-story Class B building in Midtown South." The figures appear with their quotes (or click **Try the sample PDF** to read the PDF in the browser).
@@ -98,13 +111,28 @@ If the network is unreliable, switch the badge to **Demo mode** first. Every ste
 ```
 api/ai.ts            Vercel function (thin adapter)
 server/              AI handler, guards, Gemini client, prompts, Ask tool loop
-shared/              Calculators, returns model, tools, grounding checks, Excel writer, formatting (used by browser and server)
+shared/              Calculators, returns model, market data and scoring, tools, grounding checks, Excel writer, formatting (used by browser and server)
+db/                  Postgres schema and the seed script for a hosted database
+src/market/          Market explorer components, the PGlite engine and the map
 src/                 React app: product site (pages/Landing), workspace pages, tabs, state, components, sample data, PDF reader
 scripts/samplePdf.ts Builds public/sample-offering-memo.pdf (npm run sample-pdf)
 tests/               Vitest tests
 ```
 
-Stack: Vite, React, TypeScript, Tailwind CSS (Fraunces and Manrope), Vitest, pdf.js. No database and no real login yet.
+Stack: Vite, React, TypeScript, Tailwind CSS (Fraunces and Manrope), Vitest, pdf.js, PGlite (Postgres compiled to WebAssembly) and Leaflet. No real login yet.
+
+## Market database
+
+- Schema: `db/schema.sql` (12 tables plus the `listing_facts` view; global, with currency and area unit per market). TypeScript row types: `shared/marketTypes.ts`.
+- Data: `shared/marketData.ts` generates each market from a fixed seed as of 2026-12-07: active, in-contract and withdrawn listings, closed sales, loans, price history, deliberate duplicates and invalid rows, and planted stories (underpriced listings, maturing loans on half-empty buildings, unused air rights). Raw feed rows go through `shared/marketIngest.ts` (validation rules, then dedupe by normalized address or a 25 m radius with similar size).
+- Calculators, each with tests in `tests/market.test.ts` and `tests/marketSearch.test.ts`: comps (`marketComps.ts`), signals (`marketSignals.ts`), fit score (`marketScore.ts`), statistics (`marketAnalytics.ts`), search and SQL (`marketQuery.ts`), plain-English parsing (`marketParse.ts`), quick underwrite and memo (`marketUnderwrite.ts`).
+- In the browser the data is loaded into PGlite on first use (`src/market/engine.ts`, about 2 s, lazy). The same filter runs in memory for instant results and in Postgres as a check; the tests assert they agree.
+- Hosted Postgres: `npm run db:seed` writes `db/seed.sql`. With `DATABASE_URL` set, it loads the schema and both markets into that database instead.
+
+```bash
+DATABASE_URL=postgres://user:pass@host/db npm run db:seed
+```
+
 
 ---
 

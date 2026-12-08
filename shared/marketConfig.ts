@@ -178,3 +178,6 @@ export const MARKET_IDS: MarketId[] = ['nyc', 'london'];
 /** Sample exchange rate used only to compare markets side by side. Labeled as a sample in the UI. */
 export const SAMPLE_FX_TO_USD: Record<string, number> = { USD: 1, GBP: 1.27 };
 export const SF_PER_SQM = 10.7639;
+
+/** The New York funnel under the default buy box, quoted on the landing page (a test keeps it true). */
+export const NYC_SAMPLE_FUNNEL = { active: 2499, inBuyBox: 724, topMatches: 12 } as const;

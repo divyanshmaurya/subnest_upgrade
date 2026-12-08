@@ -15,7 +15,7 @@ import { area, money, moneyShort, perArea, unitView } from '../shared/marketUnit
 import { daysBetween } from '../shared/dates.js';
 import { DEFAULT_UNDERWRITE, memoFacts, pipelineDealFromListing, quickUnderwrite, screeningMemo } from '../shared/marketUnderwrite.js';
 import { checkNumbersGrounded } from '../shared/grounding.js';
-import { SAMPLE_FX_TO_USD, SF_PER_SQM } from '../shared/marketConfig.js';
+import { NYC_SAMPLE_FUNNEL, SAMPLE_FX_TO_USD, SF_PER_SQM } from '../shared/marketConfig.js';
 
 const ds = getDataset('nyc');
 const an = analyzeMarket(ds);
@@ -387,5 +387,13 @@ describe('market quick underwrite, memo and pipeline', () => {
     expect(d.price).toBe(Math.round(s.fact.listing.askingPrice * SAMPLE_FX_TO_USD.GBP!));
     expect(d.rsf).toBe(Math.round(s.fact.property.grossArea * SF_PER_SQM));
     expect(d.note).toMatch(/sample FX/);
+  });
+});
+
+describe('landing page funnel', () => {
+  it('quotes the real New York numbers under the default buy box', () => {
+    expect(NYC_SAMPLE_FUNNEL.active).toBe(scored.length);
+    expect(NYC_SAMPLE_FUNNEL.inBuyBox).toBe(scored.filter((s) => s.fit.inBuyBox).length);
+    expect(NYC_SAMPLE_FUNNEL.topMatches).toBe(topMatches(scored).length);
   });
 });

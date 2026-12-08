@@ -14,6 +14,7 @@ The sign-in page lists these accounts; clicking one fills the form. These are pu
 
 ## What is in the workspace
 
+- **Market:** 2,499 active New York listings (300 in London), 1,500 closed sales, 400 loans and 24 months of price history, generated with a fixed seed as of 7 December 2026 and loaded into Postgres (PGlite) in the browser. `?listing=NYC-L-00920` opens a listing directly.
 - **Pipeline:** 14 deals across Screening, Underwriting, IC review, LOI, Closed and Passed (closed and passed are behind "Show closed and passed").
 - **Four deals with full offering memos** that open in Deal Desk:
   - **The Calloway Building:** Midtown South Class B. The stated occupancy (95.0%) is higher than the rent roll (92.1%), and one tenant has an early termination option.
@@ -25,7 +26,39 @@ The sign-in page lists these accounts; clicking one fills the form. These are pu
 
 The three generated memos come from `shared/synthetic.ts` with a fixed seed, so they are the same every time. They are also recognized in Demo mode, so the whole walkthrough works without an AI key.
 
-## 5-minute walkthrough
+## 3-minute Market demo
+
+The story: **2,499 listings in the database → the 12 that fit our buy box → why each one is interesting → one click to a screening memo in the pipeline.** All listings, owners, brokers and lenders are fictional; the neighborhoods are real.
+
+Before the meeting: sign in as Avery Chen, open `/app/market` once so the database is warm, and set the header badge to **Demo mode** if the network is uncertain. Everything below works offline except the map tiles, which fall back to borough outlines.
+
+1. **Data page (0:00–0:30).** Open **Data** (`/app/data`).
+   - "This is a real Postgres database running in the browser: 12 tables, the same schema we'd deploy." Point at the schema diagram and the row counts, each checked against Postgres (✓).
+   - Ingest report: "2,700 raw feed rows came in. 61 were the same building from two brokers and were merged; 40 failed validation and were quarantined, each with its rule. 2,599 loaded."
+   - In the SQL console, click the saved query **Loans maturing within 12 months on buildings under 75% occupied**. "Read-only: anything that writes is refused."
+2. **Market map and top matches (0:30–1:15).** Open **Market** (`/app/market`).
+   - The funnel: "2,499 active listings. 724 inside our buy box: office, retail and mixed-use in Manhattan, Brooklyn and Queens, $10M to $150M. These 12 score highest today; 14 are new since yesterday."
+   - Click **Edit buy box**, show the fields, close without saving.
+   - Scroll to the map: "Every dot is a listing, sized by price, colored by asset class." Toggle **Heat map** for median asking price per SF by submarket, then back to **Listings**.
+   - "Every search is SQL. Postgres runs the same filter and agrees with the count."
+3. **One listing (1:15–2:00).** Click the #1 match, **381 Haskgate Avenue** (NYC-L-00920, fit 89).
+   - "A Greenwich Village office building, $72.7M, 51% occupied, 263 days on the market."
+   - **Signals:** "Six fired. 25.8% below comps, two price cuts, its loan matures in March, 92 days from now, and rents are 27.7% below market. Each one shows its formula, its threshold and the rows behind it."
+   - **Comps:** "Seven closed sales, weighted by similarity and adjusted for location. The ask is $626/SF against a comps price of $843/SF."
+   - **Fit score:** "30 of 30 on mandate, 17 of 25 on pricing (it misses our 5% cap minimum because it's half empty), 42 on signals. 89 out of 100, every point explained."
+4. **Plain-English search (2:00–2:30).** Scroll up to the search box and click **Retail in Brooklyn under $30M priced below comps**.
+   - "The AI only turns my words into these filters. I can remove one with the ×. The SQL is built by code, with parameters, and the 13 results come from the database." Open **SQL for this search**.
+   - Optional: open **Assistant** and click **Best value-add office deals in Brooklyn**. It answers from the same search tool, with listing ids and "Numbers checked".
+5. **Quick underwrite → pipeline (2:30–3:00).** Click **Clear all**, open 381 Haskgate Avenue again from **Top matches**, click **Quick underwrite**.
+   - "Our existing debt sizing and returns code: a $20.2M loan, limited by DSCR. Bought as is, it loses money. The value-add case, leasing up to 92% and rolling rents to market, gets a 9.6% levered IRR and a 1.52x multiple. That's the thesis."
+   - "The screening memo is a template filled only with those numbers, and the grounding check confirms it." Point at **Numbers checked**.
+   - Click **Add to pipeline**, then **Open pipeline**. "It's in Screening with its fit score and signals, and a link back to the listing." Open **Audit trail** to show the underwrite and the pipeline add.
+
+If asked:
+- **"Is this real data?"** No. The buildings, owners and prices are generated with a fixed seed so the demo is identical every time. The schema, ingest rules and scoring are what would run on real feeds.
+- **"Other cities?"** Switch to **London** in the header: 300 listings in GBP and square metres, same code. **Show in USD and SF** converts at a labeled sample rate.
+
+## 5-minute walkthrough (Deal Desk and Leasing)
 
 1. **Product site (0:00).** Open the home page. "SubNest reads offering memos, rebuilds every metric in code and traces each number to its source." Click **Open the live demo**.
 2. **Sign in (0:20).** Click **Avery Chen** in the demo accounts box, then **Sign in**.
