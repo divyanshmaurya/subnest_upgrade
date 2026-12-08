@@ -120,7 +120,7 @@ export function MarketProvider({ children, active }: { children: ReactNode; acti
   const setBuyBox = useCallback(
     (b: BuyBox) => {
       setP((s) => ({ ...s, buyBoxes: { ...s.buyBoxes, [s.marketId]: b } }));
-      ws.log('market', 'Changed buy box', p.marketId === 'nyc' ? 'New York buy box' : 'London buy box', describeBuyBox(b), { coalesce: true });
+      ws.log('market', 'Changed buy box', p.marketId === 'nyc' ? 'New York buy box' : 'London buy box', describeBuyBox(b, p.marketId === 'nyc' ? { symbol: '$', area: 'SF' } : { symbol: '£', area: 'sq m' }), { coalesce: true });
     },
     [ws, p.marketId],
   );
@@ -169,11 +169,12 @@ export function useMarket(): MarketValue {
   return c;
 }
 
-export function describeBuyBox(b: BuyBox): string {
-  const m = (n: number | null) => (n == null ? 'any' : n >= 1e6 ? `${Math.round(n / 1e6)}M` : n.toLocaleString('en-US'));
+/** Plain description of a buy box, in the market's own currency and area unit. */
+export function describeBuyBox(b: BuyBox, unit: { symbol: string; area: string } = { symbol: '', area: 'area' }): string {
+  const m = (n: number | null) => (n == null ? 'any' : `${unit.symbol}${n >= 1e6 ? `${Math.round(n / 1e6)}M` : n.toLocaleString('en-US')}`);
   const scored = [
     b.minCapRate != null ? `cap rate ≥ ${(b.minCapRate * 100).toFixed(2)}%` : null,
-    b.maxPricePerArea != null ? `price per area ≤ ${b.maxPricePerArea.toLocaleString('en-US')}` : null,
+    b.maxPricePerArea != null ? `price ≤ ${unit.symbol}${b.maxPricePerArea.toLocaleString('en-US')} per ${unit.area}` : null,
     `${b.signals.length} signals`,
   ].filter(Boolean);
   return `${b.assetClasses.map((c) => ASSET_LABEL[c]).join(', ')} in ${b.districts.length ? b.districts.join(', ') : 'all areas'}, ${m(b.priceMin)}–${m(b.priceMax)}. Scored on ${scored.join(', ')}.`;

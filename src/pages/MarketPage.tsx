@@ -115,7 +115,7 @@ export default function MarketPage({ onOpenPipeline, onOpenData }: { onOpenPipel
         <MarketSkeleton />
       ) : (
         <>
-          <Funnel total={scored.length} inBox={inBox} top={top.length} fresh={fresh.length} boxText={describeBuyBox(m.buyBox)} onEdit={() => setEditBox(true)} onOpenData={onOpenData} onShowBox={() => setFilter({ ...EMPTY_FILTER, inBuyBoxOnly: true })} />
+          <Funnel total={scored.length} inBox={inBox} top={top.length} fresh={fresh.length} boxText={describeBuyBox(m.buyBox, { symbol: ds.market.currency === 'GBP' ? '£' : '$', area: ds.market.areaUnit === 'sqm' ? 'sq m' : 'SF' })} onEdit={() => setEditBox(true)} onOpenData={onOpenData} onShowBox={() => setFilter({ ...EMPTY_FILTER, inBuyBoxOnly: true })} />
 
           <Card
             title="Top matches today"
