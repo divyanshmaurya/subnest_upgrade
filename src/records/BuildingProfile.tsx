@@ -4,6 +4,7 @@ import { fmtDate, fmtInt, fmtMoney, fmtMoneyShort } from '../../shared/format';
 import { seenBefore } from '../../shared/pipeline';
 import { screenConversion } from '../../shared/conversionScreen';
 import { nearbyComps, type CompsResult } from '../../shared/comps';
+import { SAME_OWNER_LABEL, sameOwnerBuildings } from '../../shared/sameOwner';
 import { Badge, Button, cx } from '../components/ui';
 import { useWorkspace } from '../state/Workspace';
 import type { RecordsData } from './useRecordsData';
@@ -303,6 +304,7 @@ export function BuildingProfile({ b, data, onClose, actions }: { b: Building; da
   const maxFar = Math.max(b.residFar ?? 0, b.commFar ?? 0, b.facilFar ?? 0) || null;
   const unused = maxFar && b.builtFar != null && b.lotArea ? Math.max(0, (maxFar - b.builtFar) * b.lotArea) : null;
   const balance = loans.reduce((s, l) => s + (l.balance ?? 0), 0);
+  const sameOwner = useMemo(() => sameOwnerBuildings(b, data.buildings, data.docsByBbl), [b, data.buildings, data.docsByBbl]);
   const comps = useMemo(() => nearbyComps(b, data.sales, data.byBbl, new Date().toISOString()), [b, data.sales, data.byBbl]);
 
   return (
@@ -458,6 +460,37 @@ export function BuildingProfile({ b, data, onClose, actions }: { b: Building; da
               ))}
             </div>
           </Section>
+
+          {sameOwner.length > 0 && (
+            <Section title="Other buildings with the same owner of record" source={<SourceLine id="pluto" />}>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[480px] text-[12.5px]">
+                  <thead className="text-left text-[11px] text-slate-500 uppercase">
+                    <tr>
+                      <th className="py-1 font-medium">Address</th>
+                      <th className="py-1 font-medium">Type</th>
+                      <th className="py-1 text-right font-medium">Gross SF</th>
+                      <th className="py-1 text-right font-medium">Latest recorded mortgage</th>
+                    </tr>
+                  </thead>
+                  <tbody className="tnum">
+                    {sameOwner.map((r) => (
+                      <tr key={r.building.bbl} className="border-t border-slate-100">
+                        <td className="py-1 pr-2">
+                          {r.building.address}
+                          {r.matchedOn === 'deed grantee' && <span className="block text-[11px] text-slate-500">Matched on the latest deed's grantee</span>}
+                        </td>
+                        <td className="py-1">{ASSET_TEXT(r.building)}</td>
+                        <td className="py-1 text-right">{gsf(r.building.grossSf)}</td>
+                        <td className="py-1 text-right">{r.latestMortgage ? `${r.latestMortgage.amount ? fmtMoneyShort(r.latestMortgage.amount) : 'No amount'} · ${fmtDate(r.latestMortgage.date)}` : 'None in the snapshot'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-1 text-[11.5px] text-slate-500">{SAME_OWNER_LABEL} Mortgages: ACRIS snapshot.</p>
+            </Section>
+          )}
 
           <Section title="Nearby comparable sales" source={<SourceLine id="sales" />} empty={!data.loaded.has('sales') ? 'Recorded sales have not loaded yet.' : null}>
             <CompsTable r={comps} />
