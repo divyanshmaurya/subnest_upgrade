@@ -1,7 +1,9 @@
 // The one client function every feature uses to reach the AI: askAI({ task, input }).
-// It calls POST /api/ai (25 s timeout) with the signed-in user's session token. If the
-// endpoint is missing, slow or fails, it returns the built-in result (the rule-based parser,
-// or the prepared result for the bundled sample) with a short "AI unavailable" note.
+// It calls POST /api/ai with the signed-in user's session token. A 429 or a timeout is retried
+// after 1 s and then 3 s (at most twice), and no call blocks for more than about 12 s in all;
+// after that it returns the built-in result (the rule-based parser, or the prepared result for
+// the bundled sample) with a short note. Identical requests are answered once per session.
+// The status badge comes from a real one-line request after sign-in, cached for 10 minutes.
 
 import { useSyncExternalStore } from 'react';
 import { CLIENT_TIMEOUT_MS, type AITask, type TaskInput, type TaskOutput } from '../../shared/aiContract';
@@ -16,6 +18,14 @@ interface ModeState {
 
 /** /api/ai on Vercel and in development; the Lambda function URL on AWS (set at build time). */
 const AI_URL = (import.meta.env.VITE_AI_URL as string | undefined)?.trim() || '/api/ai';
+
+/** The whole wait for one askAI call, retries included. */
+export const AI_TOTAL_BUDGET_MS = 12_000;
+/** Pauses before the first and second retry. */
+export const AI_RETRY_DELAYS_MS = [1000, 3000];
+/** How long a status check holds. */
+export const AI_STATUS_TTL_MS = 10 * 60_000;
+const STATUS_KEY = 'subnest.aiStatus';
 
 let state: ModeState = { status: 'checking', model: null };
 const listeners = new Set<() => void>();
@@ -43,14 +53,56 @@ export function useAIMode(): ModeState & { isLive: boolean } {
   return { ...s, isLive: s.status === 'live' };
 }
 
-/** Ask the server whether live AI is configured. Never sends document text. */
+let sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** Tests only: skip the real pauses. */
+export function __setSleep(fn: (ms: number) => Promise<void>) {
+  sleep = fn;
+}
+
+let memStatus: { status: AIStatus; model: string | null; at: number } | null = null;
+
+function saveStatus(status: AIStatus, model: string | null) {
+  setState({ status, model });
+  memStatus = { status, model, at: Date.now() };
+  try {
+    localStorage.setItem(STATUS_KEY, JSON.stringify({ status, model, at: Date.now() }));
+  } catch {
+    /* private mode */
+  }
+}
+
+function cachedStatus(): ModeState | null {
+  let c = memStatus;
+  try {
+    c = (JSON.parse(localStorage.getItem(STATUS_KEY) ?? 'null') as typeof memStatus) ?? memStatus;
+  } catch {
+    /* no storage */
+  }
+  if (c && (c.status === 'live' || c.status === 'unavailable') && Date.now() - c.at < AI_STATUS_TTL_MS) return { status: c.status, model: c.model };
+  return null;
+}
+
+/**
+ * After sign-in: is live AI configured and answering? A configured key is not enough (a
+ * free-tier key answers 429), so this sends one tiny real request (a two-word search, never
+ * document text). The answer is cached for 10 minutes.
+ */
 export function checkLiveAI(): Promise<void> {
+  const cached = cachedStatus();
+  if (cached) {
+    if (state.status !== cached.status || state.model !== cached.model) setState(cached);
+    return Promise.resolve();
+  }
   pingPromise ??= (async () => {
     try {
       const out = await callApi('ping', {}, 6000);
-      setState({ status: out.live ? 'live' : 'unavailable', model: out.model || null });
+      if (!out.live) return saveStatus('unavailable', out.model || null);
+      await callApi('parseBuildingQuery', { text: 'office midtown', context: { submarkets: ['Midtown'] } }, 8000);
+      saveStatus('live', out.model || null);
     } catch {
-      setState({ status: 'unavailable', model: null });
+      saveStatus('unavailable', null);
+    } finally {
+      pingPromise = null;
     }
   })();
   return pingPromise;
@@ -95,17 +147,56 @@ async function callApi<K extends AITask>(task: K, input: TaskInput<K>, timeoutMs
 }
 
 
+function retryable(err: unknown): boolean {
+  if (err instanceof Error && err.name === 'AbortError') return true;
+  return err instanceof ApiError && (err.status === 429 || err.status === 504 || err.status === 503);
+}
+
+/** One live call: retries a 429 or timeout after 1 s, then 3 s, all within AI_TOTAL_BUDGET_MS. */
+async function callWithRetry<K extends AITask>(task: K, input: TaskInput<K>): Promise<TaskOutput<K>> {
+  const deadline = Date.now() + AI_TOTAL_BUDGET_MS;
+  for (let attempt = 0; ; attempt++) {
+    const left = deadline - Date.now();
+    try {
+      return await callApi(task, input, Math.min(CLIENT_TIMEOUT_MS, left));
+    } catch (err) {
+      const pause = AI_RETRY_DELAYS_MS[attempt];
+      if (!retryable(err) || pause === undefined || deadline - Date.now() - pause < 1500) throw err;
+      await sleep(pause);
+    }
+  }
+}
+
+/** Identical requests in this session (same task and input) share one live answer. */
+const sessionCache = new Map<string, Promise<unknown>>();
+
+export function __clearAICache() {
+  sessionCache.clear();
+  pingPromise = null;
+  memStatus = null;
+  state = { status: 'checking', model: null };
+}
+
 export async function askAI<K extends AITask>({ task, input }: { task: K; input: TaskInput<K> }): Promise<AIResult<TaskOutput<K>>> {
   await checkLiveAI();
   let reason = 'is not configured';
   if (state.status === 'live') {
+    const key = `${task}:${JSON.stringify(input)}`;
+    let p = sessionCache.get(key) as Promise<TaskOutput<K>> | undefined;
+    if (!p) {
+      p = callWithRetry(task, input);
+      sessionCache.set(key, p);
+      p.catch(() => sessionCache.delete(key));
+    }
     try {
-      return { data: await callApi(task, input, CLIENT_TIMEOUT_MS), mode: 'live' };
+      return { data: await p, mode: 'live' };
     } catch (err) {
       reason = err instanceof Error && err.name === 'AbortError' ? 'timed out' : err instanceof ApiError && err.status === 401 ? 'needs you to sign in again' : 'is unavailable';
+      // Still busy after the retries: say so on the badge, and use built-in answers for 10 minutes.
+      if (retryable(err)) saveStatus('unavailable', state.model);
     }
   }
   const fb = getFallback(task, input);
-  if (fb) return { data: fb.data, mode: 'fallback', note: `AI unavailable — showing ${fb.note ?? 'the built-in result'}` };
+  if (fb) return { data: fb.data, mode: 'fallback', note: `AI limited — showing ${fb.note ?? 'the built-in result'}` };
   throw new AIUnavailableError(`The AI service ${reason} right now. Try again in a minute.`);
 }

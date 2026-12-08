@@ -428,7 +428,7 @@ export function ChatAssistant() {
           <div className="font-serif text-[16px] leading-tight">SubNest Assistant</div>
           <div className="flex items-center gap-1.5 text-[11.5px] text-ink-200">
             <span className={cx('size-1.5 rounded-full', live ? 'bg-emerald-400' : 'bg-brass-400')} />
-            {live ? 'AI ready' : ai.status === 'checking' ? 'Connecting…' : 'AI unavailable · limited answers'}
+            {live ? 'AI live' : ai.status === 'checking' ? 'Connecting…' : 'AI limited, using built-in answers'}
           </div>
         </div>
         {msgs.length > 0 && (
