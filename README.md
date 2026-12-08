@@ -88,7 +88,7 @@ npm run records:sync
 
 1. **Amplify → subnest → Hosting → Secrets**: `GEMINI_API_KEY`.
 2. **Hosting → Environment variables**: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `ALLOWED_ORIGINS=https://subnest.ai,https://www.subnest.ai`, `SEC_USER_AGENT`; optionally `SOCRATA_APP_TOKEN`, `GEMINI_MODEL`, `GEMINI_TTS_MODEL`, `VITE_SALES_EMAIL`. Then redeploy.
-3. **Hosting → Rewrites and redirects**: source `</^[^.]+$|\.(?!(css|gif|ico|jpg|jpeg|js|json|png|svg|txt|webp|woff|woff2|pdf|wasm|data)$)([^.]+$)/>`, target `/index.html`, type **200 (Rewrite)**.
+3. **Hosting → Rewrites and redirects**: source `</^[^.]+$|\.(?!(css|gif|ico|jpg|jpeg|js|json|png|svg|txt|webp|woff|woff2|ttf|map|pdf|gz|wasm|data)$)([^.]+$)/>`, target `/index.html`, type **200 (Rewrite)**.
 4. **Hosting → Custom domains**: the DNS change, Supabase redirect URLs and rollback are in [docs/aws-cutover.md](docs/aws-cutover.md).
 
 Vercel (`vercel.json`, `api/ai.ts`) serves the domains until the cutover; remove both once the domains serve Amplify.

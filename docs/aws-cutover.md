@@ -13,19 +13,15 @@ Nameservers: `ns43.domaincontrol.com`, `ns44.domaincontrol.com` (GoDaddy).
 Amplify app: `d3nqg9e784lz97` in us-east-1, branch `main`, default address
 `https://main.d3nqg9e784lz97.amplifyapp.com`.
 
-## 1. What was verified on the Amplify address
+## 1. What was verified on the Amplify address (01:40 ET)
 
-- `version.json` answers with `"host": "aws-amplify"` and the commit Amplify built.
-- The product site loads.
-- `/app/market`, `/terms` and `/privacy` returned **404** (a 301 to a trailing slash, then 404):
-  the single-page-app rewrite is missing. Add it first (below). The old host does this
-  rewrite through `vercel.json`.
-- The security headers are now in `customHttp.yml` at the repo root (the same four that
-  `vercel.json` sets). Check them after the next build:
-  `curl -sI https://main.d3nqg9e784lz97.amplifyapp.com/ | grep -iE "x-frame|x-content|referrer|permissions"`.
+- `version.json` answers with `"host": "aws-amplify"`, the commit Amplify built, the AI address and the data address `https://d2n0105k6ebqic.cloudfront.net`.
+- The product site loads, and the four security headers from `customHttp.yml` arrive (`x-frame-options: DENY`, `x-content-type-options: nosniff`, `referrer-policy`, `permissions-policy`).
+- The AI function URL answers the Amplify origin, `https://subnest.ai` and `https://www.subnest.ai` with CORS headers; `ping` reports Gemini live; a request with no session comes back as **401 "Sign in to use AI features"** with CORS headers, not a network error.
+- The data address sends `access-control-allow-origin: *`. Until the hourly sync's first run fills the bucket it answers 403, and the site uses the copy bundled with it.
+- `/app/market`, `/terms` and `/privacy` return **404** (a 301 to a trailing slash, then 404): the single-page-app rewrite is missing. Add it first (below). The old host does this rewrite through `vercel.json`.
 
-Not verifiable without your sign-in: signing in through Supabase from the Amplify origin,
-and an AI answer from a signed-in session. Test both in the morning (step 5).
+Not verifiable without your sign-in: signing in through Supabase from the Amplify origin, and an AI answer from a signed-in session. Test both in the morning (step 5).
 
 ### Add the rewrite (Amplify console)
 
@@ -34,14 +30,14 @@ Amplify → app `d3nqg9e784lz97` → **Hosting → Rewrites and redirects → Ma
 
 | Source address | Target address | Type |
 |---|---|---|
-| `</^[^.]+$\|\.(?!(css\|gif\|ico\|jpg\|js\|png\|txt\|svg\|woff\|woff2\|ttf\|map\|json\|webp\|pdf\|gz)$)([^.]+$)/>` | `/index.html` | 200 (Rewrite) |
+| `</^[^.]+$\|\.(?!(css\|gif\|ico\|jpg\|jpeg\|js\|json\|png\|svg\|txt\|webp\|woff\|woff2\|ttf\|map\|pdf\|gz\|wasm\|data)$)([^.]+$)/>` | `/index.html` | 200 (Rewrite) |
 
 In the text editor the same rule is:
 
 ```json
 [
   {
-    "source": "</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|pdf|gz)$)([^.]+$)/>",
+    "source": "</^[^.]+$|\\.(?!(css|gif|ico|jpg|jpeg|js|json|png|svg|txt|webp|woff|woff2|ttf|map|pdf|gz|wasm|data)$)([^.]+$)/>",
     "target": "/index.html",
     "status": "200",
     "condition": null
@@ -52,6 +48,14 @@ In the text editor the same rule is:
 Files with those extensions (the scripts, `version.json`, `/data/records/*.json`) are served
 as files; every other path (`/app/market`, `/terms`) gets the app. Save, then hard-refresh
 `https://main.d3nqg9e784lz97.amplifyapp.com/app/market`.
+
+### Turn on the SEC loans (Amplify console)
+
+The hourly sync skips SEC filings until it has a contact to send, as the SEC asks of automated clients.
+Amplify → app → **Hosting → Environment variables → Manage variables → Add new**:
+`SEC_USER_AGENT` = `SubNest records sync <an email you read>`. Optionally add `SOCRATA_APP_TOKEN`
+(a free app token from NYC Open Data) so city requests are not throttled. **Save**, then **Deployments →
+Redeploy this version**: the sync function reads these when the backend is built.
 
 ## 2. Records to add at GoDaddy, in order
 
