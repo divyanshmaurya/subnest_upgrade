@@ -54,21 +54,29 @@ export function ModeBadge({ tint = 'light' }: { tint?: Tint }) {
   );
 }
 
-export type TabKey = 'market' | 'pipeline' | 'deal' | 'leasing' | 'ask' | 'data' | 'activity';
+export type TabKey = 'market' | 'pipeline' | 'deal' | 'leasing' | 'data' | 'activity';
 
-export const TABS: { key: TabKey; label: string; group: 'work' | 'admin' }[] = [
-  { key: 'market', label: 'Market', group: 'work' },
-  { key: 'pipeline', label: 'Pipeline', group: 'work' },
-  { key: 'deal', label: 'Deal Desk', group: 'work' },
-  { key: 'leasing', label: 'Leasing', group: 'work' },
-  { key: 'ask', label: 'Ask SubNest', group: 'work' },
-  { key: 'data', label: 'Data', group: 'admin' },
-  { key: 'activity', label: 'Audit trail', group: 'admin' },
+export type NavGroup = 'acquisitions' | 'portfolio' | 'firm';
+
+/** The sidebar, grouped by desk. */
+export const NAV_GROUPS: { key: NavGroup; label: string }[] = [
+  { key: 'acquisitions', label: 'Acquisitions' },
+  { key: 'portfolio', label: 'Portfolio' },
+  { key: 'firm', label: 'Firm' },
+];
+
+export const TABS: { key: TabKey; label: string; group: NavGroup }[] = [
+  { key: 'market', label: 'Market', group: 'acquisitions' },
+  { key: 'pipeline', label: 'Pipeline', group: 'acquisitions' },
+  { key: 'deal', label: 'Deal Desk', group: 'acquisitions' },
+  { key: 'leasing', label: 'Leasing', group: 'portfolio' },
+  { key: 'data', label: 'Data', group: 'firm' },
+  { key: 'activity', label: 'Audit trail', group: 'firm' },
 ];
 
 const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
-const ICONS: Record<TabKey | 'how' | 'home', ReactNode> = {
+const ICONS: Record<TabKey | 'ask' | 'how' | 'home', ReactNode> = {
   market: (
     <>
       <path d="M8 14.25s-4.5-4.1-4.5-7.5a4.5 4.5 0 0 1 9 0c0 3.4-4.5 7.5-4.5 7.5z" {...stroke} />
@@ -221,10 +229,7 @@ export function UserMenu({ compact = false, onTeam }: { compact?: boolean; onTea
  */
 export function Sidebar({ tab, onTab, onHow, howOpen, onTeam }: { tab: TabKey; onTab: (t: TabKey) => void; onHow: () => void; howOpen: boolean; onTeam: () => void }) {
   const ws = useWorkspace();
-  const groups: { key: 'work' | 'admin'; label: string }[] = [
-    { key: 'work', label: 'Workspace' },
-    { key: 'admin', label: 'Governance' },
-  ];
+  const groups = NAV_GROUPS.filter((g) => TABS.some((t) => t.group === g.key));
   return (
     <aside className="sticky top-0 z-30 bg-ink-950 text-white lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-60 lg:flex-col">
       <div className="flex h-14 items-center justify-between gap-3 px-3.5 sm:px-6 lg:h-[72px] lg:px-5">

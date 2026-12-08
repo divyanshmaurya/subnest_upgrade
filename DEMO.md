@@ -31,7 +31,7 @@ Before the meeting: sign in, open `/app/market` once so the database is warm. If
    - **Comps:** "Seven closed sales, weighted by similarity and adjusted for location. The ask is $626/SF against a comps price of $843/SF."
    - **Fit score:** "30 of 30 on mandate, 17 of 25 on pricing (it misses our 5% cap minimum because it's half empty), 42 on signals. 89 out of 100, every point explained."
 4. **Plain-English search (2:00–2:30).** Scroll up to the search box and click **Retail in Brooklyn under $30M priced below comps**.
-   - "The AI only turns my words into these filters. I can remove one with the ×. The SQL is built by code, with parameters, and the 13 results come from the database." Open **SQL for this search**.
+   - "The AI only turns my words into these filters. I can remove one with the ×. The SQL is built by code, with parameters, and the 13 results come from the database." Click **View query** to see that SQL in the Data page console.
    - Optional: open **Assistant** and click **Best value-add office deals in Brooklyn**. It answers from the same search tool, with listing ids and "Numbers checked".
 5. **Quick underwrite → pipeline (2:30–3:00).** Click **Clear all**, open 381 Haskgate Avenue again from **Top matches**, click **Quick underwrite**.
    - "Our existing debt sizing and returns code: a $20.2M loan, limited by DSCR. Bought as is, it loses money. The value-add case, leasing up to 92% and rolling rents to market, gets a 9.6% levered IRR and a 1.52x multiple. That's the thesis."
@@ -57,9 +57,9 @@ If asked:
    - As the analyst: open the deal from **Pipeline** with **Underwrite** (it reopens exactly as saved), open **Investment memo**, **Draft investment memo**, then **Submit to IC**.
    - As the Principal: refresh, open the deal, and **Approve** or **Request changes** with a comment. "Only a Principal can record a decision; the database enforces it. Edit an approved memo and it goes back to draft."
 9. **Export (3:20).** **Export to Excel**: summary, figures with their quotes, rent roll, cash flow and sensitivity.
-10. **Leasing (3:40).** Open **Leasing** (sample inbox), click **Analyze all**, open the Spanish inquiry: score, routing, matching suites and a reply in Spanish for a person to approve.
-11. **Ask SubNest (4:10).** Ask "What is the 5-year levered IRR at a 7% exit cap?" The answer lists the assumptions and formulas it used.
-12. **Assistant and voice (4:25).** Open **Assistant** (bottom right), press the microphone and ask "How is the pipeline looking?" It answers aloud in a female American voice; tap the orb to interrupt, **End voice chat** to stop.
+10. **Leasing (3:40).** Open **Leasing** (sample inbox), click **Analyze all**, open the Spanish inquiry (or paste one into **Add inquiry**): score, routing, matching suites and a reply in Spanish for a person to approve.
+11. **Assistant (4:10).** Open **Assistant** (bottom right) and ask "What is the 5-year levered IRR at a 7% exit cap?" The answer lists the assumptions and formulas it used, marked **Numbers checked**.
+12. **Voice (4:25).** In the Assistant, press the microphone and ask "How is the pipeline looking?" It answers aloud in a female American voice; tap the orb to interrupt, **End voice chat** to stop.
 13. **Audit trail and team (4:45).** "Every step we just took, with who and when. Append-only, exportable to CSV." Then open **Team & profile** to show invitations and roles.
 
 ## Tips

@@ -143,6 +143,14 @@ export function ChatAssistant() {
   const deal = useDeal();
   const l = useLeasing();
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const onOpen = () => {
+      setOpen(true);
+      setTimeout(() => inputRef.current?.focus(), 50);
+    };
+    window.addEventListener('subnest:open-assistant', onOpen);
+    return () => window.removeEventListener('subnest:open-assistant', onOpen);
+  }, []);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState('');
   const [phase, setPhase] = useState<Phase>('off');

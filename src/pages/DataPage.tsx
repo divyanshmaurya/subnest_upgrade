@@ -1,3 +1,4 @@
+import { CONSOLE_SQL_KEY } from '../lib/sqlConsole';
 import { useEffect, useMemo, useState } from 'react';
 import { getMarketTables } from '../../shared/marketData';
 import { MARKET_AS_OF, MARKET_CONFIGS, MARKET_IDS } from '../../shared/marketConfig';
@@ -467,8 +468,21 @@ function IngestReport({ marketId }: { marketId: MarketId }) {
 
 function SqlConsole() {
   const engine = useEngineStatus();
-  const [sql, setSql] = useState(SAVED_QUERIES[0].sql);
-  const [active, setActive] = useState(SAVED_QUERIES[0].id);
+  const [sql, setSql] = useState(() => sessionStorage.getItem(CONSOLE_SQL_KEY) ?? SAVED_QUERIES[0].sql);
+  const [active, setActive] = useState(() => (sessionStorage.getItem(CONSOLE_SQL_KEY) ? '' : SAVED_QUERIES[0].id));
+  useEffect(() => {
+    const onSql = () => {
+      const q = sessionStorage.getItem(CONSOLE_SQL_KEY);
+      if (!q) return;
+      setSql(q);
+      setActive('');
+      setResult(null);
+      setError(null);
+      document.getElementById('sql-console')?.scrollIntoView({ block: 'start' });
+    };
+    window.addEventListener('subnest:console-sql', onSql);
+    return () => window.removeEventListener('subnest:console-sql', onSql);
+  }, []);
   const [result, setResult] = useState<QueryResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -497,7 +511,7 @@ function SqlConsole() {
   }, [engine.status]);
 
   return (
-    <Card title="SQL console" subtitle="Read-only Postgres over the tables above, running in your browser (PGlite, Postgres compiled to WebAssembly). Pick a saved query or write your own." actions={<EngineBadge />}>
+    <Card id="sql-console" title="SQL console" subtitle="Read-only Postgres over the tables above, running in your browser (PGlite, Postgres compiled to WebAssembly). Pick a saved query or write your own." actions={<EngineBadge />}>
       <div className="flex flex-wrap gap-1.5">
         {SAVED_QUERIES.map((q) => (
           <button

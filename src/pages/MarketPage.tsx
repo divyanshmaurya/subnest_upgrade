@@ -7,8 +7,9 @@ import { moneyShort, perArea, type UnitView } from '../../shared/marketUnits';
 import { Badge, Button, Card, PageHeader, cx } from '../components/ui';
 import { useWorkspace } from '../state/Workspace';
 import { describeBuyBox, useMarket } from '../market/MarketState';
-import { getEngine, runQuery, useEngineStatus } from '../market/engine';
-import { EngineBadge, FitBadge, MarketSwitcher, SignalChip, Skeleton, Sparkline, SqlBlock, UnitToggle } from '../market/bits';
+import { getEngine } from '../market/engine';
+import { openInConsole } from '../lib/sqlConsole';
+import { FitBadge, MarketSwitcher, SignalChip, Skeleton, Sparkline, UnitToggle } from '../market/bits';
 import { Filters } from '../market/Filters';
 import { MarketMap, type MapLayer } from '../market/MarketMap';
 import { ListingDrawer } from '../market/ListingDrawer';
@@ -74,7 +75,6 @@ export default function MarketPage({ onOpenPipeline, onOpenData }: { onOpenPipel
   const heat = useMemo(() => (ds ? marketStats(ds, 'submarket', filter.assetClasses.length === 1 ? filter.assetClasses[0] : null) : []), [ds, filter.assetClasses]);
 
   const query = useMemo(() => buildListingSql(m.marketId, filter, { limit: 200 }), [m.marketId, filter]);
-  const sqlCount = useSqlCount(m.marketId, filter, rows.length, !!scored);
 
   const inPipeline = (id: string) => ws.deals.some((d) => d.marketListingId === id);
   const addToPipeline = useCallback(
@@ -149,11 +149,17 @@ export default function MarketPage({ onOpenPipeline, onOpenData }: { onOpenPipel
                 <div className="tnum text-[13.5px] text-slate-700">
                   <span className="font-bold text-slate-900">{rows.length.toLocaleString('en-US')}</span> of {scored.length.toLocaleString('en-US')} listings
                 </div>
-                {sqlCount != null && (
-                  <span className={cx('text-[12px]', sqlCount === rows.length ? 'text-emerald-700' : 'text-amber-700')} title="The same filter run as parameterized SQL in Postgres">
-                    · Postgres agrees: {sqlCount.toLocaleString('en-US')} {sqlCount === rows.length ? '✓' : ''}
-                  </span>
-                )}
+                <button
+                  type="button"
+                  className="text-[12px] font-semibold text-ink-700 underline-offset-2 hover:underline"
+                  onClick={() => {
+                    openInConsole(sqlWithParams(query));
+                    onOpenData();
+                    window.setTimeout(() => document.getElementById('sql-console')?.scrollIntoView({ block: 'start' }), 300);
+                  }}
+                >
+                  View query
+                </button>
                 <div className="ml-auto flex flex-wrap items-center gap-2">
                   <SavedSearches filter={filter} onLoad={setFilter} />
                   <div className="inline-flex rounded-lg bg-slate-100 p-0.5" role="radiogroup" aria-label="Map layer">
@@ -171,8 +177,6 @@ export default function MarketPage({ onOpenPipeline, onOpenData }: { onOpenPipel
                   )}
                 </div>
               </div>
-
-              <SqlBlock title="SQL for this search" sql={sqlWithParams(query)} extra={<EngineBadge />} />
 
               <div className="grid gap-3 2xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
                 <div className="h-[340px] sm:h-[420px] 2xl:order-2 2xl:h-[640px]">
@@ -246,27 +250,6 @@ export default function MarketPage({ onOpenPipeline, onOpenData }: { onOpenPipel
       )}
     </div>
   );
-}
-
-/** Runs the current filter as SQL in Postgres (when loaded) and returns its count. */
-function useSqlCount(marketId: string, filter: ListingFilter, memCount: number, ready: boolean): number | null {
-  const engine = useEngineStatus();
-  const [n, setN] = useState<number | null>(null);
-  useEffect(() => {
-    if (engine.status !== 'ready' || !ready) return;
-    let live = true;
-    const t = window.setTimeout(() => {
-      const q = buildListingSql(marketId as 'nyc', filter, { count: true });
-      runQuery(q.sql, q.params)
-        .then((r) => live && setN(Number(r.rows[0]?.n ?? 0)))
-        .catch(() => live && setN(null));
-    }, 250);
-    return () => {
-      live = false;
-      window.clearTimeout(t);
-    };
-  }, [engine.status, marketId, filter, memCount, ready]);
-  return engine.status === 'ready' ? n : null;
 }
 
 function MarketSkeleton() {

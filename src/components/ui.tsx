@@ -11,7 +11,9 @@ export function Card({
   children,
   className,
   bodyClassName,
+  id,
 }: {
+  id?: string;
   title?: ReactNode;
   subtitle?: ReactNode;
   actions?: ReactNode;
@@ -20,7 +22,7 @@ export function Card({
   bodyClassName?: string;
 }) {
   return (
-    <section className={cx('rounded-xl bg-white shadow-[0_1px_2px_rgba(28,26,23,0.04)] ring-1 ring-slate-200', className)}>
+    <section id={id} className={cx('scroll-mt-20 rounded-xl bg-white shadow-[0_1px_2px_rgba(28,26,23,0.04)] ring-1 ring-slate-200', className)}>
       {(title || actions) && (
         <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-slate-100 px-4 py-3.5 sm:px-5">
           <div className="min-w-0">

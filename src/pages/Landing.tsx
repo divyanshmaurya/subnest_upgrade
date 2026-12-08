@@ -75,9 +75,9 @@ const MODULES = [
     points: ['Lead score with its formula', 'Suite matching on size, budget and timing', 'Tour slots and routing'],
   },
   {
-    name: 'Ask SubNest',
+    name: 'Assistant',
     who: 'Anyone at the firm',
-    body: 'Plain-English questions about the deal, the rent roll or the leasing pipeline. Answers come from the same calculators, with sources, and every number is checked against the tool results.',
+    body: 'Plain-English questions, typed or spoken, about the deal, the rent roll, the pipeline or the leasing inbox. Answers come from the same calculators, with sources, and every number is checked against the tool results.',
     points: ['“What is the 5-year levered IRR at a 7% exit?”', 'Cites rent roll rows and formulas', 'Says so when the data has no answer'],
   },
 ];

@@ -9,7 +9,6 @@ import { Onboarding, ResetPassword, SignIn, WorkspaceLoading } from './pages/Sig
 import { TeamPanel } from './pages/TeamPanel';
 import { LegalPage } from './pages/Legal';
 import { Leasing } from './tabs/Leasing';
-import { Ask } from './tabs/Ask';
 import { Pipeline } from './pages/Pipeline';
 import { AuditTrail } from './pages/AuditTrail';
 import { checkLiveAI } from './lib/askAI';
@@ -25,6 +24,12 @@ const DEFAULT_TAB: TabKey = 'pipeline';
 
 /** /app/market, /app/data… (and the older /app#deal links). */
 function tabFromHash(): TabKey {
+  // The Ask SubNest tab became the Assistant: /app/ask opens it over the default page.
+  if (/^\/app\/ask\/?$/.test(window.location.pathname) || window.location.hash === '#ask') {
+    history.replaceState(null, '', `/app/${DEFAULT_TAB}`);
+    window.setTimeout(() => window.dispatchEvent(new Event('subnest:open-assistant')), 0);
+    return DEFAULT_TAB;
+  }
   const seg = window.location.pathname.replace(/^\/app\/?/, '').split('/')[0];
   const h = window.location.hash.replace('#', '');
   return (TABS.find((t) => t.key === seg)?.key ?? TABS.find((t) => t.key === h)?.key ?? DEFAULT_TAB) as TabKey;
@@ -160,7 +165,6 @@ function Workspace() {
           {panel('pipeline', <Pipeline onOpenDeal={() => selectTab('deal')} onOpenListing={() => selectTab('market')} onOpenMarket={() => selectTab('market')} />)}
           {panel('deal', <DealDesk />)}
           {panel('leasing', <Leasing />)}
-          {panel('ask', <Ask />)}
           {panel(
             'data',
             <Suspense fallback={<PageSkeleton />}>
