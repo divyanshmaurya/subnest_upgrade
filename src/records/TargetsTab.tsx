@@ -1,4 +1,7 @@
 import { useMemo, useState } from 'react';
+import { PlainSearch, matches, useQueryFacts } from './PlainSearch';
+import type { BuildingQuery } from '../../shared/buildingQuery';
+import { screenConversion } from '../../shared/conversionScreen';
 import type { Building, RecordAssetClass } from '../../shared/records/types';
 import { DEFAULT_BUILDING_BUYBOX, DEFAULT_SIGNAL_POINTS, scoreTargets, SIGNALS, TOP_N, type BuildingBuyBox, type SignalWeights, type TargetRow } from '../../shared/targetSignals';
 import { DEFAULT_TERMS, type DebtTerms } from '../../shared/marketDebt';
@@ -178,8 +181,14 @@ export function TargetsTab({ data, onOpen, selected, onAdd, inPipeline }: { data
   const [expanded, setExpanded] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const areas = useMemo(() => [...new Set(data.buildings.map((b) => b.submarket).filter(Boolean) as string[])].sort(), [data.buildings]);
-  const rows = showAll ? result.ranked.slice(0, 200) : result.ranked.slice(0, TOP_N);
-  const points = useMemo(() => result.ranked.slice(0, 200).map((r) => ({ id: r.bbl, lat: r.building.lat, lng: r.building.lng, color: r.score >= 30 ? '#1b3e33' : r.score >= 15 ? '#5f957f' : '#b8d3c6', label: `${r.address} · score ${r.score}` })), [result.ranked]);
+  const [pq, setPq] = useState<BuildingQuery | null>(null);
+  const facts = useQueryFacts(data);
+  const ranked = useMemo(
+    () => (pq ? result.ranked.filter((r) => matches(facts(r.building, new Set(r.signals.map((s) => s.key)), pq.conversionEligible == null ? null : screenConversion(r.building).eligible), pq)) : result.ranked),
+    [result.ranked, pq, facts],
+  );
+  const rows = showAll ? ranked.slice(0, 200) : ranked.slice(0, TOP_N);
+  const points = useMemo(() => ranked.slice(0, 200).map((r) => ({ id: r.bbl, lat: r.building.lat, lng: r.building.lng, color: r.score >= 30 ? '#1b3e33' : r.score >= 15 ? '#5f957f' : '#b8d3c6', label: `${r.address} · score ${r.score}` })), [ranked]);
   const f = result.funnel;
   const boxText = `${box.assetClasses.map((c) => ASSET_TEXT({ assetClass: c, subtype: null })).join(', ') || 'All classes'} · ${box.areas.length ? box.areas.join(', ') : 'Manhattan'} · ${box.minSf ? fmtInt(box.minSf) : '0'}–${box.maxSf ? fmtInt(box.maxSf) : 'any'} gross SF${box.yearBuiltMin || box.yearBuiltMax ? ` · built ${box.yearBuiltMin ?? '…'}–${box.yearBuiltMax ?? '…'}` : ''}`;
 
@@ -231,6 +240,14 @@ export function TargetsTab({ data, onOpen, selected, onAdd, inPipeline }: { data
           }}
         />
       )}
+      <PlainSearch
+        submarkets={areas}
+        query={pq}
+        onQuery={setPq}
+        where="Targets"
+        examples={['Office over 200,000 SF with a loan coming due', 'Pre-war buildings under 70% occupied', 'Unsafe facade and unpaid city charges in Midtown']}
+      />
+      {pq && <p className="px-1 text-[12.5px] text-slate-600">{ranked.length.toLocaleString('en-US')} of {result.ranked.length.toLocaleString('en-US')} ranked targets match.</p>}
       {result.skipped.length > 0 && (
         <Note tone="warn">
           Left out because their source has not loaded: {result.skipped.map((s) => `${s.label} (${s.source})`).join('; ')}.

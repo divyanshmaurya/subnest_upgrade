@@ -4,7 +4,7 @@
 import type { AskAnswer, InquiryExtraction, MemoExtraction, ReplyDraft } from './types.js';
 import type { AskInput } from './askTools.js';
 import type { MemoInput } from './memo.js';
-import type { MarketQueryInput, MarketQueryParse } from './marketParse.js';
+import type { BuildingQueryContext, BuildingQueryParse } from './buildingQuery.js';
 
 export const MAX_INPUT_CHARS = 24_000;
 export const MAX_OUTPUT_TOKENS = 4_000;
@@ -62,15 +62,15 @@ export interface TaskMap {
   chat: { input: ChatInput; output: AskAnswer };
   transcribe: { input: TranscribeInput; output: { text: string } };
   speak: { input: SpeakInput; output: SpeakOutput };
-  /** Plain-English listing search: returns a filter object only, never SQL. */
-  parseMarketQuery: { input: MarketQueryInput; output: MarketQueryParse };
+  /** Plain-English building search: returns a validated filter object only, never a query. */
+  parseBuildingQuery: { input: { text: string; context: BuildingQueryContext }; output: BuildingQueryParse };
 }
 
 export type AITask = keyof TaskMap;
 export type TaskInput<K extends AITask> = TaskMap[K]['input'];
 export type TaskOutput<K extends AITask> = TaskMap[K]['output'];
 
-export const AI_TASKS: AITask[] = ['ping', 'extractMemo', 'draftMemo', 'extractInquiry', 'draftReply', 'ask', 'chat', 'transcribe', 'speak', 'parseMarketQuery'];
+export const AI_TASKS: AITask[] = ['ping', 'extractMemo', 'draftMemo', 'extractInquiry', 'draftReply', 'ask', 'chat', 'transcribe', 'speak', 'parseBuildingQuery'];
 
 export type { AskInput };
 

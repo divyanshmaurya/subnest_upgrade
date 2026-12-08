@@ -1,4 +1,7 @@
 import { useMemo, useState } from 'react';
+import { PlainSearch, matches, useQueryFacts } from './PlainSearch';
+import type { BuildingQuery } from '../../shared/buildingQuery';
+import { screenConversion } from '../../shared/conversionScreen';
 import type { Building, RecordedDocument, RecordedSale } from '../../shared/records/types';
 import { fmtDate, fmtInt, fmtMoney, fmtMoneyShort } from '../../shared/format';
 import { buildAddressIndex, searchBuildings } from '../../shared/addressMatch';
@@ -146,7 +149,13 @@ export function BuildingsTab({ data, onOpen, selected }: { data: RecordsData; on
     if (up.length >= 3) for (const b of data.buildings) if (b.owner?.toUpperCase().includes(up)) out.add(b.bbl);
     return out;
   }, [f.q, idx, data.buildings]);
-  const filtered = useMemo(() => filterBuildings(rows, f, hits), [rows, f, hits]);
+  const [pq, setPq] = useState<BuildingQuery | null>(null);
+  const facts = useQueryFacts(data);
+  const areas = useMemo(() => [...new Set(data.buildings.map((b) => b.submarket).filter(Boolean) as string[])].sort(), [data.buildings]);
+  const filtered = useMemo(
+    () => filterBuildings(rows, f, hits).filter((r) => matches(facts(r.b, null, pq?.conversionEligible == null ? null : r.b.assetClass === 'office' && screenConversion(r.b).eligible), pq)),
+    [rows, f, hits, pq, facts],
+  );
   const sorted = useMemo(() => {
     const val = (r: BuildingRow): number | string => {
       switch (sort.k) {
@@ -188,6 +197,13 @@ export function BuildingsTab({ data, onOpen, selected }: { data: RecordsData; on
 
   return (
     <div className="space-y-3">
+      <PlainSearch
+        submarkets={areas}
+        query={pq}
+        onQuery={setPq}
+        where="Buildings"
+        examples={['Offices over 300,000 SF built before 1960', 'Sold since 2021 in Midtown', 'Under 75% occupied with 20+ floors']}
+      />
       <div className="flex flex-wrap items-end gap-2 rounded-xl bg-white px-3 py-2.5 ring-1 ring-slate-200">
         <label className="min-w-[220px] flex-1 text-[11.5px] font-medium text-slate-600">
           Search address, owner name or BBL

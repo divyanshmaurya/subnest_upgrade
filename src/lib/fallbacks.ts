@@ -11,7 +11,7 @@ import { templateMemo } from '../../shared/memo';
 import { heuristicExtract, templateReply } from '../../shared/leasingFallback';
 import { scriptedAnswer, unscriptedAnswer } from '../../shared/askScript';
 import { chatFallback } from './chatFallback';
-import { bundledParse, parseMarketQueryRules } from '../../shared/marketParse';
+import { parseBuildingQueryRules } from '../../shared/buildingQuery';
 
 export interface Fallback<T> {
   data: T;
@@ -35,11 +35,7 @@ const handlers: { [K in AITask]?: Handler<K> } = {
       : { data: unscriptedAnswer(), note: 'a notice: free-form questions need the AI service' };
   },
   chat: (input) => chatFallback(input),
-  parseMarketQuery: (input) => {
-    const b = bundledParse(input.text, input.context);
-    if (b) return { data: b, note: 'the bundled parse of a suggested question' };
-    return { data: parseMarketQueryRules(input.text, input.context), note: 'the offline rule-based parser, not AI. Check the filters below' };
-  },
+  parseBuildingQuery: (input) => ({ data: parseBuildingQueryRules(input.text, input.context), note: 'the offline rule-based parser, not AI. Check the filters below' }),
 };
 
 export function registerFallback<K extends AITask>(task: K, handler: Handler<K>) {

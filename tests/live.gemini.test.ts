@@ -13,8 +13,7 @@ import { BUILDINGS, SUITES } from './fixtures/portfolio.js';
 import { SAMPLE_INQUIRIES } from './fixtures/inquiries.js';
 import { SAMPLE_INQUIRY_EXTRACTIONS } from './fixtures/inquiryExtractions.js';
 import type { AskData } from '../shared/askTools.js';
-import { getDataset } from '../shared/marketDataset.js';
-import { parseContextFor, type MarketQueryParse } from '../shared/marketParse.js';
+import type { BuildingQueryParse } from '../shared/buildingQuery.js';
 import { ASK_RECORDS } from './fixtures/askRecords.js';
 
 const env = { ...loadEnv('development', process.cwd(), ''), ...process.env };
@@ -81,15 +80,15 @@ describe.skipIf(!key)('live Gemini', () => {
     expect(a.grounding.ungrounded).toEqual([]);
   });
 
-  it('parses a plain-English market search into a filter, and chats with the market tools', { timeout: 90_000 }, async () => {
-    const context = parseContextFor(getDataset('nyc'));
-    const p = await handleAIRequest({ method: 'POST', headers, body: { task: 'parseMarketQuery', input: { text: 'Retail in Brooklyn under $30M priced below comps', context } } }, live, deps);
+  it('parses a plain-English building search into a filter, and chats with the records tools', { timeout: 90_000 }, async () => {
+    const context = { submarkets: ['Midtown', 'Midtown South'] };
+    const p = await handleAIRequest({ method: 'POST', headers, body: { task: 'parseBuildingQuery', input: { text: 'Pre-war offices in Midtown over 200,000 SF with an unsafe facade', context } } }, live, deps);
     expect(p.status, JSON.stringify(p.body)).toBe(200);
-    const f = (p.body.data as MarketQueryParse).filter;
-    expect(f.assetClasses).toEqual(['retail']);
-    expect(f.districts).toEqual(['Brooklyn']);
-    expect(f.priceMax).toBe(30_000_000);
-    expect(f.signals).toContain('below_comps');
+    const f = (p.body.data as BuildingQueryParse).query;
+    expect(f.classes).toEqual(['office']);
+    expect(f.submarkets).toEqual(['Midtown']);
+    expect(f.minSf).toBe(200_000);
+    expect(f.signals).toContain('unsafeFacade');
 
     const data: AskData = { today: '2026-12-07', deal: null, buildings: BUILDINGS, suites: SUITES, inquiries: [], records: ASK_RECORDS };
     const c = await handleAIRequest({ method: 'POST', headers, body: { task: 'chat', input: { question: 'What are the top acquisition targets today?', history: [], data } } }, live, deps);

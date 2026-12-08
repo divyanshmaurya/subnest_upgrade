@@ -191,61 +191,49 @@ This is a spoken conversation and your answer will be read aloud:
 
 export const TRANSCRIBE_PROMPT = `Transcribe the speech in this audio exactly, in the language spoken. Return only the words, with normal punctuation. If there is no intelligible speech, return an empty string.`;
 
-// ------------------------------------------------------------------ parseMarketQuery
+// ------------------------------------------------------------------ parseBuildingQuery
 
 const numOrNull = (description: string) => ({ type: ['number', 'null'], description });
 
-export const PARSE_MARKET_QUERY_SCHEMA = {
+export const PARSE_BUILDING_QUERY_SCHEMA = {
   type: 'object',
   properties: {
-    filter: {
+    query: {
       type: 'object',
       properties: {
-        districts: { type: 'array', items: { type: 'string' }, description: 'Exact district names from the list given' },
-        submarketIds: { type: 'array', items: { type: 'string' }, description: 'Exact submarket ids from the list given' },
-        assetClasses: { type: 'array', items: { type: 'string', enum: ['office', 'retail', 'multifamily', 'mixed_use', 'hotel', 'industrial', 'development'] } },
-        priceMin: numOrNull('Asking price, full amount in the market currency'),
-        priceMax: numOrNull('Asking price, full amount in the market currency'),
-        areaMin: numOrNull('Building size in the market area unit'),
-        areaMax: numOrNull('Building size in the market area unit'),
-        capMin: numOrNull('Going-in cap rate as a ratio, 0.06 = 6%'),
-        capMax: numOrNull('Going-in cap rate as a ratio'),
-        ppaMin: numOrNull('Asking price per area unit'),
-        ppaMax: numOrNull('Asking price per area unit'),
-        occMin: numOrNull('Occupancy as a ratio, 0.75 = 75%'),
-        occMax: numOrNull('Occupancy as a ratio'),
-        yearBuiltMin: numOrNull('Year built'),
-        yearBuiltMax: numOrNull('Year built'),
-        domMin: numOrNull('Days on market'),
-        domMax: numOrNull('Days on market'),
+        classes: { type: 'array', items: { type: 'string', enum: ['office', 'retail', 'mixed_use', 'hotel', 'multifamily', 'industrial'] } },
+        submarkets: { type: 'array', items: { type: 'string' }, description: 'Exact names from the context list' },
+        minSf: numOrNull('Gross square feet'),
+        maxSf: numOrNull('Gross square feet'),
+        minYear: numOrNull('Year built, inclusive'),
+        maxYear: numOrNull('Year built, inclusive'),
+        minFloors: numOrNull('Floors'),
+        minOcc: numOrNull('Reported occupancy, percent 0-100'),
+        maxOcc: numOrNull('Reported occupancy, percent 0-100'),
+        saleSince: numOrNull('Last recorded sale in or after this year'),
+        mortgageBefore: numOrNull('Last recorded mortgage in or before this year'),
+        loanDueMonths: numOrNull('A securitized loan matures within this many months'),
         signals: {
           type: 'array',
-          items: { type: 'string', enum: ['below_comps', 'price_cuts', 'stale', 'loan_maturity', 'occupancy_rollover', 'below_market_rent', 'unused_far', 'motivated_seller'] },
-          description: 'Every listed signal must fire',
+          items: { type: 'string', enum: ['loanDue', 'weakCoverage', 'refinanceGap', 'lowOccupancy', 'tenantRollover', 'olderMortgage', 'loanAssigned', 'cityCharges', 'vacantStorefronts', 'unsafeFacade', 'conversionFit', 'unusedFar'] },
+          description: 'Every listed signal must have fired',
         },
-        loanMaturesFrom: { type: ['string', 'null'], description: 'YYYY-MM-DD' },
-        loanMaturesTo: { type: ['string', 'null'], description: 'YYYY-MM-DD' },
-        inBuyBoxOnly: { type: 'boolean' },
-        minFit: numOrNull('Minimum fit score 0-100'),
-        sort: { type: 'string', enum: ['fit', 'price', 'capRate', 'pricePerArea', 'daysOnMarket', 'occupancy', 'area', 'gapToComps'] },
-        sortDir: { type: 'string', enum: ['asc', 'desc'] },
+        conversionEligible: { type: ['boolean', 'null'] },
       },
-      required: ['districts', 'submarketIds', 'assetClasses', 'signals', 'inBuyBoxOnly', 'sort', 'sortDir'],
+      required: ['classes', 'submarkets', 'signals'],
     },
-    unmatched: { type: 'array', items: { type: 'string' }, description: 'Parts of the question that no filter field can express' },
+    unmatched: { type: 'array', items: { type: 'string' }, description: 'Parts of the question that no field can express' },
   },
-  required: ['filter', 'unmatched'],
+  required: ['query', 'unmatched'],
 };
 
-export const PARSE_MARKET_QUERY_SYSTEM = `You turn a commercial real estate investor's question into a search filter for a listings database.
+export const PARSE_BUILDING_QUERY_SYSTEM = `You turn an owner-operator's question about Manhattan commercial buildings into a search filter over the public record.
 
 Rules:
-- Output only the JSON filter. Never write SQL, never answer the question, never invent listings or numbers.
-- Use only the district names and submarket ids in the context. A borough or London borough is a district; a neighborhood is a submarket.
-- Leave a field null or empty unless the question asks for it. Do not add conditions the question does not state.
-- Money is the full amount in the market's currency ("$30M" = 30000000). Percentages are ratios (6% = 0.06).
-- "Next N months" counts from the context's asOf date.
-- Signals: below_comps (priced below comparable sales), price_cuts (two or more price reductions), stale (long time on market), loan_maturity (loan maturing within a year), occupancy_rollover (low occupancy or heavy lease rollover), below_market_rent (in-place rent well below market), unused_far (unused development rights / air rights), motivated_seller (lender-owned, estate or fund at end of life).
-- "Value-add" means occupancy at or below 80% (occMax 0.8) unless the question says otherwise.
-- "In my buy box" or "fits our mandate" sets inBuyBoxOnly. "Best" or "top" sorts by fit, descending.
+- Output only the JSON filter. Never write SQL, never answer the question, never name buildings or invent numbers.
+- Use only the submarket names in the context, exactly as written. Leave a field null or empty unless the question asks for it.
+- Square feet and years are plain numbers ("200k SF" = 200000). Occupancy is a percent (75% = 75). "Pre-war" means built 1945 or earlier.
+- Signals: loanDue (securitized loan maturing soon), weakCoverage (low DSCR, special servicing or not current), refinanceGap (balance above what today's terms allow), lowOccupancy, tenantRollover (largest tenant's lease ending), olderMortgage (large mortgage years ago, none since), loanAssigned (mortgage assigned recently), cityCharges (lien notice or unpaid city charges), vacantStorefronts, unsafeFacade, conversionFit, unusedFar (unused air rights / floor area).
+- A stated window for loans ("maturing in the next 18 months") sets loanDueMonths instead of the loanDue signal.
+- "Conversion candidates" or "could convert to residential" sets conversionEligible true.
 - Put any part of the question you cannot express with these fields in unmatched.`;

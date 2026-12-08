@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { PlainSearch, matches, useQueryFacts } from './PlainSearch';
+import type { BuildingQuery } from '../../shared/buildingQuery';
 import type { Building } from '../../shared/records/types';
 import { DEFAULT_CONVERSION_WEIGHTS, screenConversion, type ConversionScreen, type ConversionWeights } from '../../shared/conversionScreen';
 import { CONVERSION_INPUT_META, conversionInputs, conversionSensitivity, underwriteConversion, type ConversionUnderwriteInputs } from '../../shared/conversionUnderwrite';
@@ -63,8 +65,11 @@ export function ConversionsTab({ data, onOpen, selected, onUnderwrite }: { data:
   const [shown, setShown] = useState(50);
   const all = useConversionRows(data, weights);
   const areas = useMemo(() => [...new Set(data.buildings.map((b) => b.submarket).filter(Boolean) as string[])].sort(), [data.buildings]);
+  const [pq, setPq] = useState<BuildingQuery | null>(null);
+  const facts = useQueryFacts(data);
   const rows = all.filter(
     (r) =>
+      matches(facts(r.b, null, true), pq) &&
       (!minScore || r.s.score >= Number(minScore)) &&
       (!minSf || (r.b.grossSf ?? 0) >= Number(minSf)) &&
       (!south || r.s.south96 === 'south') &&
@@ -78,6 +83,13 @@ export function ConversionsTab({ data, onOpen, selected, onUnderwrite }: { data:
 
   return (
     <div className="space-y-3">
+      <PlainSearch
+        submarkets={areas}
+        query={pq}
+        onQuery={setPq}
+        where="Conversions"
+        examples={['Over 150,000 SF built before 1970', 'Under 60% occupied in Midtown South', 'Last mortgage before 2016']}
+      />
       <div className="flex flex-wrap items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200">
         <div className="inline-flex rounded-lg bg-slate-100 p-0.5" role="radiogroup" aria-label="View">
           {(['ranked', 'filed'] as const).map((v) => (
