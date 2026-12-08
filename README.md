@@ -21,21 +21,36 @@ SubNest is a workspace for a Manhattan owner-operator. It is built on the public
 - **Assistant** (bottom right, with voice): answers from the public record and the workspace through tools — `findBuilding`, `topTargets`, `conversionCandidates`, `loansComingDue`, `portfolioSummary`, plus the pipeline, Deal Desk and leasing tools. Every number comes from a tool and is checked against the tool's result before it is shown.
 - **Audit trail**: every extraction, edit, approval, stage change, export and team change, append-only.
 
+## Two kinds of data
+
+1. **The public record**, synced hourly for every user: the sources below, stored as published with their source, the publisher's last update and when SubNest fetched them.
+2. **The firm's own data**, in its Supabase workspace behind row-level security: pipeline deals, underwriting, the portfolio (rent rolls, loans, partners), availabilities, imported listings, loan quotes, inquiries and the audit trail.
+
 ## Public-record sources
 
-| Source | What it gives | What is kept |
-| --- | --- | --- |
-| PLUTO (city tax lots) | Address, building class, size, floors, year built, zoning and FAR, owner as recorded | Manhattan commercial and mixed-use lots |
-| ACRIS (city register) | Deeds, mortgages and assignments with amounts and parties | Deeds of $10M+ since 2021, mortgages of $25M+ since 2015, on those lots (raised automatically if the pull is too large) |
-| Benchmarking (Local Law 84) | Self-reported occupancy, floor area, energy | Every report year per building |
-| SEC Form ABS-EE (CMBS) | Securitized loans: balance, rate, maturity, status, servicer, the property's NOI, DSCR, occupancy and largest tenants | Manhattan properties, matched to buildings by address |
-| Department of Finance sales | Recorded sale prices | Sales of $1M+ since 2019; unit sales left out |
-| Lien sale lists, property charges | Unpaid city charges | The latest lists; past-due balances |
-| DOB NOW and BIS job filings, housing jobs | Permits, change-of-use and conversion filings | Major alterations and new buildings |
-| Facade filings, code violations, storefront registry | Facade status, open violations, vacant storefronts | Latest per building |
-| Federal Reserve (H.15) | SOFR and the 5- and 10-year Treasury | Latest, with its date |
+City datasets are on NYC Open Data ([terms of use](https://opendata.cityofnewyork.us/overview/#termsofuse)); the id opens at `https://data.cityofnewyork.us/d/<id>`. SEC data follows the SEC's [fair-access rules](https://www.sec.gov/os/accessing-edgar-data) (a declared User-Agent, at most 10 requests a second).
 
-Row counts, dates, thresholds and anything a sync could not load are on the Data page and in `public/data/records/manifest.json`.
+| Source | Id | Publisher refresh | What is kept and its limits |
+| --- | --- | --- | --- |
+| Buildings (PLUTO) | `64uk-42ks` | A few times a year | Manhattan lots with 20,000+ SF of building area, leaving out residential, institutional and utility classes. Owner is as recorded, often a single-purpose entity. |
+| Recorded documents (ACRIS) | `bnx9-e6tj`, `8h5j-fqxa`, `636b-3b5g`, `7isb-wh4c` | Weekly to monthly; "good through" date stated | Deeds of $10M+ since 2021 and mortgage-class documents of $25M+ since 2015 on those lots (raised automatically if the pull is too large). Condo-unit deeds are on unit lots and are not in the snapshot. |
+| Energy benchmarking (LL84) | `5zyy-y8am` | Yearly, revised through the year | The three latest report years. Occupancy is self-reported by owners. |
+| Housing Database | `br6q-ssj3` | Twice a year | Non-residential buildings with jobs that add 20+ homes, since 2015; withdrawn jobs left out. |
+| Job filings (DOB NOW, BIS) | `w9ak-ipjd`, `ic3t-wcy2` | Daily | Last 24 months of change-of-occupancy and major-alteration jobs; one row per job. |
+| Facade filings (FISP) | `xubg-57si` | Daily | Latest filing per building. |
+| Open ECB violations | `6bgk-3dad` | Daily | Active violations, counted per building. |
+| Storefront registry | `92iy-9c3n` | Yearly | Latest complete reporting year. |
+| Tax lien sale lists | `9rz4-mjek` | Each sale cycle | The two latest notice lists; many owners pay before the sale. |
+| Property charges | `scjx-j6np` | Monthly | Past-due balances. The grouped query times out on the city API today, so this source is not loaded; its signal is left out and says so. |
+| Annualized sales | `w2pb-icbu` | Yearly, with a rolling file | $1M+ since 2019; co-op and condo unit sales left out; matched to ACRIS deeds where possible. |
+| CMBS loans (SEC Form ABS-EE, Exhibit 102) | EDGAR | Monthly per trust | Loan balance, rate, maturity, status, servicer, and each property's NOI, DSCR, occupancy and largest tenants as reported; matched to buildings by address. Needs `SEC_USER_AGENT`. |
+| Benchmark rates | NY Fed SOFR; Treasury par yield curve | Daily | Latest SOFR and the 5- and 10-year Treasury, each with its own date, in percent. |
+
+Row counts, dates, thresholds and anything a sync could not load are on the Data page and in `public/data/records/manifest.json`. Rows the sync corrected or left out are in `issues.json`, with the rule that failed.
+
+## Tables and adapters
+
+`db/schema.sql` holds the public-record tables: `properties`, `sources`, `recorded_documents`, `recorded_sales`, `building_reports`, `securitized_loans`, `securitized_loan_properties`, `lien_notices`, `property_charges`, `job_filings`, `housing_jobs`, `facade_filings`, `code_violations`, `storefronts`, `market_rates` and `sync_runs`. `shared/recordsSql.ts` loads the JSON files into them (in the browser, PGlite runs the Data page's SQL console on the same schema). Each source has one adapter in `shared/records/` (`pluto.ts`, `acris.ts`, `benchmarking.ts`, `housing.ts`, `filings.ts`, `facades.ts`, `storefronts.ts`, `liens.ts`, `charges.ts`, `sales.ts`, `sec.ts`, `rates.ts`), run by `runner.ts` with `storageLocal.ts` or `storageS3.ts`. Tests: `tests/records.*.test.ts`, with real rows from each source in `tests/fixtures/records/`.
 
 ## Target signals
 
@@ -99,7 +114,8 @@ Stack: Vite, React, TypeScript, Tailwind CSS, Vitest, pdf.js, PGlite, Leaflet, S
 ## Next steps for production
 
 - `SEC_USER_AGENT` and a Socrata app token in the Amplify environment, so every source loads every hour.
-- Move the records from JSON files into the Postgres schema in `db/schema.sql` before adding other boroughs.
+- The same adapters writing to hosted Postgres (Amazon RDS or Aurora, on `db/schema.sql`) instead of JSON files in S3, before adding other boroughs or cities.
+- If everything must sit in one AWS account: sign-in and the workspace database, which are on Supabase today (Cognito and RDS would replace them).
 - Licensed feeds for listings, asking rents and lease comps, which are not public.
 - Email sending for leasing replies (today a reply is copied into the user's mail client).
 
