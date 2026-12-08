@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ListExportButton } from './ListExportButton';
+import type { ListColumn } from '../../shared/listExport';
 import type { Building, RecordedDocument, SecLoan } from '../../shared/records/types';
 import { belowMarketRateValue, DEFAULT_TERMS, groupLoansByBuilding, monthsToMaturity, refinanceTest, todaysRate, ASSUMPTION_NOTE, type DebtTerms } from '../../shared/marketDebt';
 import { analyzeNoteDeal, AREA_BASIS_LABEL, type NoteDealInputs } from '../../shared/noteDeal';
@@ -37,6 +39,27 @@ export interface LoanRow {
   gap: ReturnType<typeof refinanceTest>;
   rateValue: ReturnType<typeof belowMarketRateValue> | null;
 }
+
+const DEBT_COLUMNS: ListColumn<LoanRow>[] = [
+  { header: 'Building or property', value: (r) => r.building?.address ?? r.loan.properties[0]?.address ?? r.loan.properties[0]?.name, width: 30 },
+  { header: 'BBL', value: (r) => r.bbl ?? 'Not matched to a building', width: 14 },
+  { header: 'Trust', value: (r) => r.loan.trust, width: 30 },
+  { header: 'Loan', value: (r) => r.loan.assetNumber },
+  { header: 'Balance in this trust', value: (r) => r.loan.balance, fmt: 'money' },
+  { header: 'Rate', value: (r) => r.loan.rate, fmt: 'pct' },
+  { header: 'Maturity', value: (r) => r.loan.maturity },
+  { header: 'Months to maturity', value: (r) => r.months },
+  { header: 'Payment status', value: (r) => r.loan.paymentStatusLabel ?? r.loan.paymentStatus },
+  { header: 'Special servicing since', value: (r) => r.loan.specialServicingDate },
+  { header: 'Occupancy (reported)', value: (r) => r.occupancy, fmt: 'pct1' },
+  { header: 'NOI (reported)', value: (r) => r.noi, fmt: 'money' },
+  { header: 'DSCR', value: (r) => r.dscr, fmt: 'ratio' },
+  { header: 'Refinance gap', value: (r) => (r.gap ? Math.max(0, r.gap.gap) : null), fmt: 'money' },
+  { header: 'Largest tenant', value: (r) => r.tenant?.name, width: 26 },
+  { header: 'Lease ends', value: (r) => r.tenant?.leaseEnd },
+  { header: 'Reporting period ending', value: (r) => r.loan.periodEnd },
+  { header: 'Filing', value: (r) => r.loan.filingUrl, width: 50 },
+];
 
 export function useLoanRows(data: RecordsData, terms: DebtTerms): { rows: LoanRow[]; rate: ReturnType<typeof todaysRate> } {
   return useMemo(() => {
@@ -192,7 +215,9 @@ export function DebtTab({ data, onOpen, selected, onLoanPurchase }: { data: Reco
             </span>
           </div>
           <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-            <Card title={`${fmtInt(filtered.length)} securitized loans on New York City properties`} subtitle="From servicer reports filed with the SEC. Covers loans in public CMBS trusts only; one loan can be split across several trusts." bodyClassName="px-0 py-0">
+            <Card
+              actions={<ListExportButton list="Debt" columns={DEBT_COLUMNS} rows={filtered.slice(0, shown)} sources={['sec', 'pluto', 'rates']} />}
+              title={`${fmtInt(filtered.length)} securitized loans on New York City properties`} subtitle="From servicer reports filed with the SEC. Covers loans in public CMBS trusts only; one loan can be split across several trusts." bodyClassName="px-0 py-0">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[900px] text-[12px]">
                   <thead className="bg-slate-50 text-left text-[10.5px] text-slate-500 uppercase">

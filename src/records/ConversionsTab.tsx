@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ListExportButton } from './ListExportButton';
+import type { ListColumn } from '../../shared/listExport';
 import { PlainSearch, matches, useQueryFacts } from './PlainSearch';
 import type { BuildingQuery } from '../../shared/buildingQuery';
 import type { Building } from '../../shared/records/types';
@@ -29,6 +31,20 @@ function normWeights(raw: unknown, f: ConversionWeights): ConversionWeights {
   }
   return out;
 }
+
+const CONVERSION_COLUMNS: ListColumn<ConvRow>[] = [
+  { header: 'Physical score (0-100)', value: (r) => r.s.score, fmt: 'int' },
+  { header: 'Address', value: (r) => r.b.address, width: 30 },
+  { header: 'BBL', value: (r) => r.b.bbl, width: 12 },
+  { header: 'Class', value: (r) => ASSET_TEXT(r.b) },
+  { header: 'Zoning', value: (r) => r.b.zoning },
+  { header: 'Gross SF (city record)', value: (r) => r.b.grossSf || null, fmt: 'int' },
+  { header: 'Year built', value: (r) => r.b.yearBuilt || null },
+  { header: '467-m area', value: (r) => (r.s.south96 ? SOUTH_TEXT[r.s.south96] : null) },
+  { header: 'Occupancy % (self-reported)', value: (r) => r.occ },
+  { header: 'Already filed', value: (r) => (r.filed ? `${r.filed.status}${r.filed.homes ? `, ${r.filed.homes} homes` : ''} (${r.filed.source})` : 'No filing on record'), width: 30 },
+  { header: 'Flags', value: (r) => [...r.s.flags, ...r.s.unknowns].join(' ') || 'None', width: 50 },
+];
 
 export function useConversionRows(data: RecordsData, weights: ConversionWeights): ConvRow[] {
   return useMemo(() => {
@@ -130,7 +146,9 @@ export function ConversionsTab({ data, onOpen, selected, onUnderwrite }: { data:
             </label>
           </div>
           <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-            <Card title={`${fmtInt(rows.length)} eligible buildings`} subtitle="Built 1990 or earlier, 10% or less residential today, in a district that permits housing. Ranked by the physical score from city-record fields." bodyClassName="px-0 py-0">
+            <Card
+              actions={<ListExportButton list="Conversions" columns={CONVERSION_COLUMNS} rows={rows.slice(0, shown)} sources={['pluto', 'benchmarking', 'housing', 'filings']} />}
+              title={`${fmtInt(rows.length)} eligible buildings`} subtitle="Built 1990 or earlier, 10% or less residential today, in a district that permits housing. Ranked by the physical score from city-record fields." bodyClassName="px-0 py-0">
               {rows.length === 0 ? (
                 <p className="px-5 py-6 text-[13px] text-slate-600">No eligible building matches these filters.</p>
               ) : (

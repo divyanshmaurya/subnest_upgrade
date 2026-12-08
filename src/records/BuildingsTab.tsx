@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { ListExportButton } from './ListExportButton';
+import type { ListColumn } from '../../shared/listExport';
 import { PlainSearch, matches, useQueryFacts } from './PlainSearch';
 import type { BuildingQuery } from '../../shared/buildingQuery';
 import { screenConversion } from '../../shared/conversionScreen';
@@ -119,6 +121,21 @@ function Pair({ label, a, b, onA, onB, pa, pb }: { label: string; a: string; b: 
     </fieldset>
   );
 }
+
+const BUILDING_COLUMNS: ListColumn<BuildingRow>[] = [
+  { header: 'Address', value: (r) => r.b.address, width: 30 },
+  { header: 'BBL', value: (r) => r.b.bbl, width: 12 },
+  { header: 'Owner as recorded', value: (r) => r.b.owner, width: 30 },
+  { header: 'Class', value: (r) => ASSET_TEXT(r.b) },
+  { header: 'Gross SF (city record)', value: (r) => r.b.grossSf || null, fmt: 'int' },
+  { header: 'Year built', value: (r) => r.b.yearBuilt || null },
+  { header: 'Floors', value: (r) => r.b.floors || null },
+  { header: 'Occupancy % (self-reported)', value: (r) => r.occ },
+  { header: 'Last recorded sale', value: (r) => r.lastSale?.amount || null, fmt: 'money' },
+  { header: 'Sale recorded on', value: (r) => r.lastSale?.recordedOn ?? r.lastSale?.documentDate },
+  { header: 'Last recorded mortgage', value: (r) => r.lastMtg?.amount || null, fmt: 'money' },
+  { header: 'Mortgage recorded on', value: (r) => r.lastMtg?.recordedOn ?? r.lastMtg?.documentDate },
+];
 
 export function SnapshotNote() {
   const r = useRecords();
@@ -274,6 +291,7 @@ export function BuildingsTab({ data, onOpen, selected }: { data: RecordsData; on
             </div>
             <Card
               title={`${fmtInt(filtered.length)} of ${fmtInt(rows.length)} buildings`}
+              actions={<ListExportButton list="Buildings" columns={BUILDING_COLUMNS} rows={sorted.slice(0, shown)} sources={['pluto', 'acris', 'benchmarking']} />}
               subtitle="Manhattan lots of 20,000 gross SF or more, as recorded by the city. Click a row for the building's public record."
               bodyClassName="px-0 py-0"
             >

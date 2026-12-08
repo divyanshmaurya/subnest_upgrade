@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { ListExportButton } from './ListExportButton';
+import type { ListColumn } from '../../shared/listExport';
 import { PlainSearch, matches, useQueryFacts } from './PlainSearch';
 import type { BuildingQuery } from '../../shared/buildingQuery';
 import { screenConversion } from '../../shared/conversionScreen';
@@ -155,6 +157,18 @@ function WeightsPanel({ weights, onSave, onClose }: { weights: SignalWeights; on
   );
 }
 
+const TARGET_COLUMNS: ListColumn<TargetRow>[] = [
+  { header: 'Address', value: (r) => r.address, width: 30 },
+  { header: 'BBL', value: (r) => r.bbl, width: 12 },
+  { header: 'Target score (0-100)', value: (r) => r.score, fmt: 'int' },
+  { header: 'Class', value: (r) => ASSET_TEXT(r.building) },
+  { header: 'Gross SF (city record)', value: (r) => r.building.grossSf || null, fmt: 'int' },
+  { header: 'Year built', value: (r) => r.building.yearBuilt || null },
+  { header: 'Submarket (approx.)', value: (r) => r.building.submarket },
+  { header: 'Signals', value: (r) => r.signals.map((s) => `${s.label} +${s.points}`).join('; '), width: 50 },
+  { header: 'Facts, sources and dates', value: (r) => r.signals.map((s) => `${s.detail} (${s.source}${s.date ? `, ${s.date}` : ''})`).join(' | '), width: 90 },
+];
+
 export function SignalList({ row }: { row: TargetRow }) {
   return (
     <ul className="space-y-1.5">
@@ -259,9 +273,12 @@ export function TargetsTab({ data, onOpen, selected, onAdd, inPipeline }: { data
           title={showAll ? `Top ${rows.length} targets` : `Top ${TOP_N} targets`}
           subtitle="Real buildings in your buy box ranked by the points of the public-record signals that fired. Every point is explained: open a row."
           actions={
-            <Button size="sm" variant="ghost" onClick={() => setShowAll((s) => !s)}>
-              {showAll ? `Show top ${TOP_N}` : 'Show 200'}
-            </Button>
+            <span className="flex items-center gap-1">
+              <ListExportButton list="Targets" columns={TARGET_COLUMNS} rows={rows} sources={['pluto', 'acris', 'benchmarking', 'sec', 'liens', 'charges', 'storefronts', 'facades', 'rates']} />
+              <Button size="sm" variant="ghost" onClick={() => setShowAll((s) => !s)}>
+                {showAll ? `Show top ${TOP_N}` : 'Show 200'}
+              </Button>
+            </span>
           }
           bodyClassName="px-0 py-0"
         >
