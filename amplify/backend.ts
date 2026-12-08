@@ -1,13 +1,21 @@
 // SubNest on AWS Amplify (Gen 2). Amplify Hosting builds the Vite site from GitHub on every
-// push to main; this backend adds the AI endpoint as a Lambda with a function URL (CORS
-// limited to the site's origins). Every resource is tagged Project=SubNest.
+// push to main; this backend adds:
+//  - the AI endpoint, a Lambda with a function URL (CORS limited to the site's origins);
+//  - the hourly public-records sync, a scheduled Lambda writing to a private S3 bucket, served
+//    read-only through CloudFront (records/ only, never state/).
+// Every resource is tagged Project=SubNest.
 import { defineBackend } from '@aws-amplify/backend';
-import { Tags } from 'aws-cdk-lib';
+import { Duration, RemovalPolicy, Stack, Tags } from 'aws-cdk-lib';
 import { FunctionUrlAuthType, HttpMethod } from 'aws-cdk-lib/aws-lambda';
+import { BlockPublicAccess, Bucket, BucketEncryption } from 'aws-cdk-lib/aws-s3';
+import { CachePolicy, Distribution, Function as CfFunction, FunctionCode, FunctionEventType, HttpVersion, PriceClass, ResponseHeadersPolicy, ViewerProtocolPolicy, AllowedMethods } from 'aws-cdk-lib/aws-cloudfront';
+import { S3BucketOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
 import { aiFunction } from './functions/ai/resource';
+import { recordsSync } from './functions/records-sync/resource';
 
-const backend = defineBackend({ aiFunction });
+const backend = defineBackend({ aiFunction, recordsSync });
 
+// ---------------------------------------------------------------- AI endpoint
 const origins = (process.env.ALLOWED_ORIGINS ?? '')
   .split(',')
   .map((s) => s.trim())
@@ -25,5 +33,51 @@ const url = backend.aiFunction.resources.lambda.addFunctionUrl({
   },
 });
 
-backend.addOutput({ custom: { aiUrl: url.url } });
+// ---------------------------------------------------------------- Public records store
+// Created in the sync function's own stack, so no two stacks depend on each other.
+const syncLambda = backend.recordsSync.resources.lambda;
+const syncStack = Stack.of(syncLambda);
+
+const bucket = new Bucket(syncStack, 'SubNestRecords', {
+  blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
+  encryption: BucketEncryption.S3_MANAGED,
+  enforceSSL: true,
+  // The data can always be rebuilt from the public sources: no orphans after a failed deploy.
+  removalPolicy: RemovalPolicy.DESTROY,
+  autoDeleteObjects: true,
+});
+// Read and write on this bucket, nothing more.
+bucket.grantReadWrite(syncLambda);
+backend.recordsSync.addEnvironment('RECORDS_BUCKET', bucket.bucketName);
+
+// Serve records/ only: anything else (state/, the lock) is a 404 at the edge.
+const onlyRecords = new CfFunction(syncStack, 'SubNestRecordsOnly', {
+  code: FunctionCode.fromInline(
+    "function handler(event) { var u = event.request.uri; if (u.indexOf('/records/') === 0) return event.request; return { statusCode: 404, statusDescription: 'Not Found' }; }",
+  ),
+});
+
+const distribution = new Distribution(syncStack, 'SubNestRecordsCdn', {
+  comment: 'SubNest public records (read-only)',
+  httpVersion: HttpVersion.HTTP2_AND_3,
+  priceClass: PriceClass.PRICE_CLASS_100,
+  defaultBehavior: {
+    origin: S3BucketOrigin.withOriginAccessControl(bucket),
+    viewerProtocolPolicy: ViewerProtocolPolicy.HTTPS_ONLY,
+    allowedMethods: AllowedMethods.ALLOW_GET_HEAD_OPTIONS,
+    // Objects carry their own Cache-Control (5 minutes for the manifest, a year for hashed files).
+    cachePolicy: new CachePolicy(syncStack, 'SubNestRecordsCache', {
+      minTtl: Duration.seconds(0),
+      defaultTtl: Duration.minutes(5),
+      maxTtl: Duration.days(365),
+      enableAcceptEncodingGzip: true,
+      enableAcceptEncodingBrotli: true,
+    }),
+    // Public record: CORS open for GET.
+    responseHeadersPolicy: ResponseHeadersPolicy.CORS_ALLOW_ALL_ORIGINS,
+    functionAssociations: [{ function: onlyRecords, eventType: FunctionEventType.VIEWER_REQUEST }],
+  },
+});
+
+backend.addOutput({ custom: { aiUrl: url.url, recordsUrl: `https://${distribution.distributionDomainName}`, recordsBucket: bucket.bucketName } });
 Tags.of(backend.stack).add('Project', 'SubNest');
