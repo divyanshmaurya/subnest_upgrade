@@ -478,6 +478,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
+/** The workspace, or null outside a WorkspaceProvider. */
+export function useWorkspaceOptional(): WorkspaceValue | null {
+  return useContext(Ctx);
+}
+
 export function useWorkspace(): WorkspaceValue {
   const c = useContext(Ctx);
   if (!c) throw new Error('useWorkspace must be used inside WorkspaceProvider');

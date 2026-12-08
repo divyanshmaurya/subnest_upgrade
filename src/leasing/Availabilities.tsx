@@ -5,6 +5,7 @@ import { Badge, Button, Card, Note, cx } from '../components/ui';
 import { useLeasing } from '../state/LeasingState';
 import { usePortfolioOptional } from '../state/Portfolio';
 import { useWorkspace } from '../state/Workspace';
+import { ShareCard } from './ShareCard';
 
 /**
  * Availabilities, from the portfolio's rent rolls: vacant suites and leases ending within 12 months.
@@ -154,6 +155,9 @@ export function Availabilities() {
           </>
         )}
       </Card>
+      <div className="mt-4">
+        <ShareCard />
+      </div>
       {report && <AvailabilityReport suites={published} bName={bName} buildings={l.buildings} onClose={() => setReport(false)} />}
     </>
   );

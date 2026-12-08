@@ -16,11 +16,13 @@ import { ChatAssistant } from './components/ChatAssistant';
 import { PortfolioProvider } from './state/Portfolio';
 import { RecordsProvider } from './records/RecordsState';
 import { Skeleton } from './market/bits';
+import { shareTokenFromPath } from '../shared/sharePage';
 
 const Landing = lazy(() => import('./pages/Landing'));
 const MarketPage = lazy(() => import('./pages/MarketHome'));
 const TodayPage = lazy(() => import('./pages/Today').then((m) => ({ default: m.Today })));
 const PortfolioPage = lazy(() => import('./portfolio/PortfolioPage'));
+const SharePage = lazy(() => import('./pages/SharePage'));
 const DataPage = lazy(() => import('./pages/DataPage').then((m) => ({ default: m.DataPage })));
 
 const DEFAULT_TAB: TabKey = 'today';
@@ -59,6 +61,14 @@ export default function App() {
   }
   const legal = window.location.pathname.replace(/\/$/, '');
   if (legal === '/terms' || legal === '/privacy') return <LegalPage kind={legal === '/terms' ? 'terms' : 'privacy'} />;
+  // The public availability page renders before (and without) the sign-in gate.
+  const shareToken = shareTokenFromPath(window.location.pathname);
+  if (shareToken)
+    return (
+      <Suspense fallback={<div className="min-h-dvh bg-slate-50" />}>
+        <SharePage token={shareToken} />
+      </Suspense>
+    );
   if (!isAppPath())
     return (
       <Suspense fallback={<div className="min-h-dvh bg-ink-950" />}>

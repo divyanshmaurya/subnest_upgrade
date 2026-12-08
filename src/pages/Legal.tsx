@@ -88,6 +88,7 @@ function Privacy() {
       />
       <H>Who can see your data</H>
       <P>Only members of your workspace. Access is enforced in the database with row-level security, so one firm cannot read another firm’s rows. Workspace actions are recorded in an append-only audit trail visible to your team.</P>
+      <P>If your workspace turns on its share page, anyone with that link sees the suites you marked Published (building, suite, size, availability, asking rent and features; never tenants or in-place rents). Inquiries sent from that page (name, company, email and what was typed) are stored in your workspace for your team to answer, and are deleted when archived.</P>
       <H>Retention and your choices</H>
       <P>We keep workspace data while your workspace is active. You can ask us to export or delete your account or your firm’s workspace; deletion removes it from the live database, and backups expire on the provider’s schedule.</P>
       <H>Cookies</H>

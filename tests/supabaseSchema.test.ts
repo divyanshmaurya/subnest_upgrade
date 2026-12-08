@@ -19,6 +19,16 @@ async function as<T = Record<string, unknown>>(uid: string, email: string, sql: 
   }
 }
 
+/** Run SQL as a visitor who is not signed in (role anon, no claims). */
+async function anon<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
+  await db.exec(`reset role; select set_config('request.jwt.claims', '', false); set role anon;`);
+  try {
+    return (await db.query<T>(sql, params)).rows;
+  } finally {
+    await db.exec('reset role;');
+  }
+}
+
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(`
@@ -33,7 +43,8 @@ beforeAll(async () => {
   `);
   await db.exec(readFileSync('supabase/schema.sql', 'utf8'));
   // Supabase grants table access to authenticated by default; RLS does the filtering.
-  await db.exec(`grant usage on schema public to authenticated; grant select, insert, update, delete on all tables in schema public to authenticated;`);
+  // Supabase grants table access to anon and authenticated by default; RLS and the revokes do the filtering.
+  await db.exec(`grant usage on schema public to authenticated, anon; grant select, insert, update, delete on all tables in schema public to authenticated, anon;`);
   await db.exec(readFileSync('supabase/schema.sql', 'utf8')); // re-runnable
 }, 30_000);
 
@@ -98,6 +109,64 @@ describe('supabase schema and row-level security', () => {
     // The author can fold a repeat edit into it while it's fresh.
     expect(await as(A, 'a@one.com', `update audit_events set data = '{"count":2}', at = now() where id = 'e1' returning id`)).toEqual([{ id: 'e1' }]);
     await expect(as(A, 'a@one.com', `update audit_events set user_id = $1 where id = 'e1'`, [C])).rejects.toThrow();
+  });
+
+  it('serves the share page by token only, with whitelisted fields, to anonymous visitors', async () => {
+    await as(A, 'a@one.com', `insert into share_pages (workspace_id, title, enabled, suites) values ($1, 'One · Availabilities', false, $2)`, [
+      wsA,
+      JSON.stringify([{ building: '1 Main St', address: '1 Main St, New York', suite: '1200', floor: '12', sf: 5200, available: '2027-03-01', askingRent: 78, features: 'Corner', tenant: 'Secret Tenant LLC', rent: 61 }]),
+    ]);
+    const token = (await as<{ token: string }>(A, 'a@one.com', 'select token from share_pages'))[0].token;
+    expect(token).toMatch(/^[0-9a-f]{64}$/);
+    // Disabled: nothing.
+    expect((await anon<{ p: unknown }>('select public.get_share_page($1) as p', [token]))[0].p).toBeNull();
+    await as(A, 'a@one.com', 'update share_pages set enabled = true');
+    const page = (await anon<{ p: { title: string; suites: Record<string, unknown>[] } }>('select public.get_share_page($1) as p', [token]))[0].p;
+    expect(page.title).toBe('One · Availabilities');
+    expect(page.suites).toHaveLength(1);
+    expect(page.suites[0]).toMatchObject({ suite: '1200', sf: 5200, askingRent: 78 });
+    expect(JSON.stringify(page)).not.toMatch(/Secret Tenant|"rent"/);
+    // Wrong or malformed tokens: nothing.
+    expect((await anon<{ p: unknown }>('select public.get_share_page($1) as p', ['0'.repeat(64)]))[0].p).toBeNull();
+    expect((await anon<{ p: unknown }>(`select public.get_share_page($1) as p`, ["' or 1=1 --"]))[0].p).toBeNull();
+    // Anonymous visitors can't read or write the tables directly, or reset links.
+    await expect(anon('select * from share_pages')).rejects.toThrow(/permission denied/);
+    await expect(anon('select * from share_inquiries')).rejects.toThrow(/permission denied/);
+    await expect(anon('select * from deals')).rejects.toThrow();
+    await expect(anon(`select public.reset_share_token($1)`, [wsA])).rejects.toThrow(/permission denied/);
+    // Other firms can't see or change it.
+    expect(await as(B, 'b@two.com', 'select * from share_pages')).toEqual([]);
+    expect(await as(B, 'b@two.com', `update share_pages set enabled = false where workspace_id = $1 returning token`, [wsA])).toEqual([]);
+  });
+
+  it('takes inquiries through the function only: validated, honeypot, daily cap, members-only reading', async () => {
+    const token = (await as<{ token: string }>(A, 'a@one.com', 'select token from share_pages'))[0].token;
+    const submit = (over: Partial<Record<string, string>> = {}) => {
+      const f = { name: 'Pat Q', company: 'Acme', email: 'pat@acme.test', size: '5,000 SF', timing: 'Q2 2027', suite: '1200', message: 'Tour please', website: '', ...over };
+      return anon(`select public.submit_share_inquiry($1,$2,$3,$4,$5,$6,$7,$8,$9) as ok`, [token, f.name, f.company, f.email, f.size, f.timing, f.suite, f.message, f.website]);
+    };
+    expect(await submit()).toEqual([{ ok: true }]);
+    await expect(submit({ email: 'not-an-email' })).rejects.toThrow(/valid email/);
+    await expect(submit({ name: '  ' })).rejects.toThrow(/name is required/);
+    await expect(submit({ message: 'x'.repeat(2001) })).rejects.toThrow(/too long/);
+    await expect(anon(`select public.submit_share_inquiry($1,'a','','a@b.co','','','','')`, ['f'.repeat(64)])).rejects.toThrow(/page not found/);
+    // A bot that fills the hidden field gets a success and nothing is stored.
+    expect(await submit({ website: 'http://spam.test' })).toEqual([{ ok: true }]);
+    // Direct inserts are refused, for visitors and members alike.
+    await expect(anon(`insert into share_inquiries (workspace_id, name, email) values ($1, 'x', 'x@y.z')`, [wsA])).rejects.toThrow(/permission denied/);
+    await expect(as(B, 'b@two.com', `insert into share_inquiries (workspace_id, name, email) values ($1, 'x', 'x@y.z')`, [wsA])).rejects.toThrow(/permission denied/);
+    const rows = await as<{ name: string; email: string }>(A, 'a@one.com', 'select name, email from share_inquiries');
+    expect(rows).toEqual([{ name: 'Pat Q', email: 'pat@acme.test' }]);
+    expect(await as(B, 'b@two.com', 'select * from share_inquiries')).toEqual([]);
+    // Cap: 50 a page a day.
+    for (let i = 0; i < 49; i++) await submit();
+    await expect(submit()).rejects.toThrow(/daily limit/);
+    // A new link retires the old one.
+    const fresh = (await as<{ t: string }>(A, 'a@one.com', `select public.reset_share_token($1) as t`, [wsA]))[0].t;
+    expect(fresh).not.toBe(token);
+    expect((await anon<{ p: unknown }>('select public.get_share_page($1) as p', [token]))[0].p).toBeNull();
+    expect((await anon<{ p: { title: string } }>('select public.get_share_page($1) as p', [fresh]))[0].p.title).toBe('One · Availabilities');
+    await expect(as(B, 'b@two.com', `select public.reset_share_token($1)`, [wsA])).rejects.toThrow(/not allowed/);
   });
 
   it('removes members, and they lose access', async () => {

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Inquiry, InquiryExtraction, ReplyDraft } from '../../shared/types';
 import type { ReplyInput } from '../../shared/aiContract';
 import {
@@ -24,6 +24,9 @@ import { usePortfolioOptional } from './Portfolio';
 import { availabilities, type Availability } from '../../shared/availabilities';
 import type { Building } from '../../shared/types';
 import type { ResultMeta } from './DealState';
+import { useWorkspaceOptional } from './Workspace';
+import { supabase } from '../lib/supabase';
+import { inquiryFromShare, type ShareInquiryRow } from '../../shared/sharePage';
 
 export const SENDER_NAME = 'The Leasing Team';
 
@@ -88,6 +91,40 @@ export function LeasingProvider({ children }: { children: ReactNode }) {
   const avail = useMemo(() => availabilities(portfolio?.assets ?? [], today), [portfolio?.assets, today]);
   const recordsRef = useRef(records);
   recordsRef.current = records;
+  const wsId = useWorkspaceOptional()?.workspace?.id ?? null;
+
+  // Inquiries sent from the public share page: load them, and check again on focus and every minute.
+  useEffect(() => {
+    if (!supabase || !wsId) return;
+    const db = supabase;
+    let live = true;
+    const pull = async () => {
+      const { data, error } = await db.from('share_inquiries').select('id, created_at, name, company, email, size, timing, suite, message').eq('workspace_id', wsId).order('created_at', { ascending: false }).limit(100);
+      if (!live || error || !data) return;
+      const fresh = (data as ShareInquiryRow[]).map(inquiryFromShare).filter((q) => !recordsRef.current[q.id]);
+      if (!fresh.length) return;
+      setRecords((r) => {
+        const next = { ...r };
+        for (const q of fresh) next[q.id] = { inquiry: q, status: 'idle', replyStatus: 'idle' };
+        recordsRef.current = next;
+        return next;
+      });
+      setOrder((o) => {
+        const ids = new Set(o);
+        const add = fresh.map((q) => q.id).filter((id) => !ids.has(id));
+        return [...add, ...o];
+      });
+    };
+    void pull();
+    const t = window.setInterval(() => void pull(), 60_000);
+    const onFocus = () => void pull();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      live = false;
+      window.clearInterval(t);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [wsId]);
 
   const patch = useCallback((id: string, p: Partial<Record_>) => {
     setRecords((r) => (r[id] ? { ...r, [id]: { ...r[id], ...p } } : r));
@@ -185,7 +222,14 @@ export function LeasingProvider({ children }: { children: ReactNode }) {
   );
 
   const approveSend = useCallback((id: string) => patch(id, { sentAt: new Date().toISOString() }), [patch]);
-  const archive = useCallback((id: string) => patch(id, { archived: true }), [patch]);
+  const archive = useCallback(
+    (id: string) => {
+      patch(id, { archived: true });
+      // A share-page inquiry is stored in the workspace: archiving clears it there too.
+      if (id.startsWith('share-') && supabase && wsId) void supabase.from('share_inquiries').delete().eq('workspace_id', wsId).eq('id', id.slice(6));
+    },
+    [patch, wsId],
+  );
 
   const counter = useRef(0);
   const addCustom = useCallback(
