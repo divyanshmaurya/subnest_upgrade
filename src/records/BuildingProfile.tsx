@@ -3,6 +3,7 @@ import type { Building, RecordedDocument, SecLoan } from '../../shared/records/t
 import { fmtDate, fmtInt, fmtMoney, fmtMoneyShort } from '../../shared/format';
 import { seenBefore } from '../../shared/pipeline';
 import { screenConversion } from '../../shared/conversionScreen';
+import { nearbyComps, type CompsResult } from '../../shared/comps';
 import { Badge, Button, cx } from '../components/ui';
 import { useWorkspace } from '../state/Workspace';
 import type { RecordsData } from './useRecordsData';
@@ -215,6 +216,59 @@ export function LoanCard({ l, bbl }: { l: SecLoan; bbl?: string }) {
   );
 }
 
+/** Nearby comparable sales (shared/comps.ts): same class, 0.5 mile (1 mile if fewer than 3), last 3 years. */
+export function CompsTable({ r, max = 10 }: { r: CompsResult; max?: number }) {
+  return (
+    <>
+      <p className="text-[12.5px] text-slate-700">
+        {r.medianPpsf != null ? (
+          <>
+            Median <b className="tnum">{fmtMoney(Math.round(r.medianPpsf))}</b> per gross SF across <b className="tnum">{r.count}</b> sale{r.count === 1 ? '' : 's'} within {r.radiusMiles} mile since{' '}
+            {fmtDate(r.since)}.
+          </>
+        ) : (
+          <>No sale of the same class within {r.radiusMiles} mile since {fmtDate(r.since)} at $1M or more with gross SF on record.</>
+        )}
+      </p>
+      {r.comps.length > 0 && (
+        <div className="mt-1.5 overflow-x-auto">
+          <table className="w-full min-w-[520px] text-[12.5px]">
+            <thead className="text-left text-[11px] text-slate-500 uppercase">
+              <tr>
+                <th className="py-1 font-medium">Address</th>
+                <th className="py-1 font-medium">Date</th>
+                <th className="py-1 text-right font-medium">Price</th>
+                <th className="py-1 text-right font-medium">Gross SF</th>
+                <th className="py-1 text-right font-medium">$/SF</th>
+                <th className="py-1 text-right font-medium">Distance</th>
+              </tr>
+            </thead>
+            <tbody className="tnum">
+              {r.comps.slice(0, max).map((c) => (
+                <tr key={`${c.bbl}-${c.date}-${c.price}`} className="border-t border-slate-100">
+                  <td className="py-1 pr-2">{c.address}</td>
+                  <td className="py-1">{fmtDate(c.date)}</td>
+                  <td className="py-1 text-right">{fmtMoneyShort(c.price)}</td>
+                  <td className="py-1 text-right" title={c.sfSource === 'city record' ? 'Gross SF from the city record for the lot' : 'Gross SF from the sale record'}>
+                    {fmtInt(c.grossSf)}
+                    {c.sfSource === 'city record' ? '*' : ''}
+                  </td>
+                  <td className="py-1 text-right font-semibold">{fmtMoney(Math.round(c.ppsf))}</td>
+                  <td className="py-1 text-right">{c.miles.toFixed(2)} mi</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="mt-1 text-[11.5px] text-slate-500">
+        {r.armsLengthNote}
+        {r.comps.some((c) => c.sfSource === 'city record') ? ' * Gross SF from the city record for the lot.' : ''}
+      </p>
+    </>
+  );
+}
+
 export interface ProfileActions {
   onAddToPipeline?: (b: Building) => void;
   onScreenConversion?: (b: Building) => void;
@@ -249,6 +303,7 @@ export function BuildingProfile({ b, data, onClose, actions }: { b: Building; da
   const maxFar = Math.max(b.residFar ?? 0, b.commFar ?? 0, b.facilFar ?? 0) || null;
   const unused = maxFar && b.builtFar != null && b.lotArea ? Math.max(0, (maxFar - b.builtFar) * b.lotArea) : null;
   const balance = loans.reduce((s, l) => s + (l.balance ?? 0), 0);
+  const comps = useMemo(() => nearbyComps(b, data.sales, data.byBbl, new Date().toISOString()), [b, data.sales, data.byBbl]);
 
   return (
     <div className="fixed inset-0 z-[60] flex justify-end" role="dialog" aria-modal="true" aria-label={`Building ${b.address}`}>
@@ -394,6 +449,10 @@ export function BuildingProfile({ b, data, onClose, actions }: { b: Building; da
                 <LoanCard key={l.id} l={l} bbl={b.bbl} />
               ))}
             </div>
+          </Section>
+
+          <Section title="Nearby comparable sales" source={<SourceLine id="sales" />} empty={!data.loaded.has('sales') ? 'Recorded sales have not loaded yet.' : null}>
+            <CompsTable r={comps} />
           </Section>
 
           <Section
