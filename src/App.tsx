@@ -12,14 +12,30 @@ import { Pipeline } from './pages/Pipeline';
 import { AuditTrail } from './pages/AuditTrail';
 import { checkLiveAI } from './lib/askAI';
 import { ChatAssistant } from './components/ChatAssistant';
+import { MarketProvider } from './market/MarketState';
+import { Skeleton } from './market/bits';
 
 const Landing = lazy(() => import('./pages/Landing'));
+const MarketPage = lazy(() => import('./pages/MarketPage'));
+const DataPage = lazy(() => import('./pages/DataPage').then((m) => ({ default: m.DataPage })));
 
 const DEFAULT_TAB: TabKey = 'pipeline';
 
+/** /app/market, /app/data… (and the older /app#deal links). */
 function tabFromHash(): TabKey {
+  const seg = window.location.pathname.replace(/^\/app\/?/, '').split('/')[0];
   const h = window.location.hash.replace('#', '');
-  return (TABS.find((t) => t.key === h)?.key ?? DEFAULT_TAB) as TabKey;
+  return (TABS.find((t) => t.key === seg)?.key ?? TABS.find((t) => t.key === h)?.key ?? DEFAULT_TAB) as TabKey;
+}
+
+function PageSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true">
+      <Skeleton className="h-16 w-2/3" />
+      <Skeleton className="h-24" />
+      <Skeleton className="h-[420px]" />
+    </div>
+  );
 }
 
 function isAppPath(): boolean {
@@ -69,13 +85,17 @@ function Workspace() {
       window.scrollTo({ top: 0 });
     };
     window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    window.addEventListener('popstate', onHash);
+    return () => {
+      window.removeEventListener('hashchange', onHash);
+      window.removeEventListener('popstate', onHash);
+    };
   }, []);
 
   const selectTab = (t: TabKey) => {
     setTab(t);
     setVisited((v) => new Set(v).add(t));
-    history.replaceState(null, '', `#${t}`);
+    history.pushState(null, '', `/app/${t}`);
     window.scrollTo({ top: 0 });
   };
 
@@ -88,16 +108,29 @@ function Workspace() {
   );
 
   return (
+    <MarketProvider active={visited.has('market') || visited.has('data')}>
     <div className="min-h-dvh lg:pl-60">
       <PrototypeStrip />
       <Sidebar tab={tab} onTab={selectTab} onHow={() => setHowOpen(true)} howOpen={howOpen} />
       <div className="flex min-h-dvh flex-col">
         <TopBar tab={tab} />
         <main className="mx-auto w-full max-w-[1320px] flex-1 px-3.5 pt-5 pb-8 sm:px-6 sm:pt-7 lg:px-8">
-          {panel('pipeline', <Pipeline onOpenDeal={() => selectTab('deal')} />)}
+          {panel(
+            'market',
+            <Suspense fallback={<PageSkeleton />}>
+              <MarketPage onOpenPipeline={() => selectTab('pipeline')} onOpenData={() => selectTab('data')} />
+            </Suspense>,
+          )}
+          {panel('pipeline', <Pipeline onOpenDeal={() => selectTab('deal')} onOpenListing={() => selectTab('market')} />)}
           {panel('deal', <DealDesk />)}
           {panel('leasing', <Leasing />)}
           {panel('ask', <Ask />)}
+          {panel(
+            'data',
+            <Suspense fallback={<PageSkeleton />}>
+              <DataPage />
+            </Suspense>,
+          )}
           {panel('activity', <AuditTrail />)}
         </main>
         <footer className="border-t border-slate-200">
@@ -110,5 +143,6 @@ function Workspace() {
       <HowItWorks open={howOpen} onClose={closeHow} />
       <ChatAssistant />
     </div>
+    </MarketProvider>
   );
 }

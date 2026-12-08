@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "SubNest — AI for commercial real estate (prototype, sample data)",
+  "description": "SubNest \u2014 AI for commercial real estate (prototype, sample data)",
   "engines": {
     "node": ">=20.19"
   },
@@ -15,23 +15,29 @@
     "test:watch": "vitest",
     "preview": "vite preview",
     "test:live": "vitest run tests/live.gemini.test.ts",
-    "sample-pdf": "WRITE_SAMPLE_PDF=1 vitest run tests/pdf.node.test.ts"
+    "sample-pdf": "WRITE_SAMPLE_PDF=1 vitest run tests/pdf.node.test.ts",
+    "db:seed": "tsx db/seed.ts"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.2",
     "@fontsource-variable/fraunces": "^5.3.1",
     "@fontsource-variable/manrope": "^5.3.2",
     "fflate": "^0.8.3",
+    "leaflet": "^1.9.4",
     "pdfjs-dist": "^5.7.284",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@types/leaflet": "^1.9.23",
     "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "postgres": "^4.2.0",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
     "typescript": "~5.9.3",
     "vite": "^8.4.1",
     "vitest": "^4.1.12"

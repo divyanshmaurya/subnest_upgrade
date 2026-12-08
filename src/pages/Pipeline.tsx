@@ -21,7 +21,7 @@ const STAGE_DOT: Record<PipelineStage, string> = {
   Passed: 'bg-slate-300',
 };
 
-export function Pipeline({ onOpenDeal }: { onOpenDeal: () => void }) {
+export function Pipeline({ onOpenDeal }: { onOpenDeal: () => void; onOpenListing?: () => void }) {
   const ws = useWorkspace();
   const [view, setView] = useState<'board' | 'table'>('board');
   const [showClosed, setShowClosed] = useState(false);

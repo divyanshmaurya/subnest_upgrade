@@ -117,19 +117,33 @@ export function ModeBadge({ tint = 'light' }: { tint?: Tint }) {
   );
 }
 
-export type TabKey = 'pipeline' | 'deal' | 'leasing' | 'ask' | 'activity';
+export type TabKey = 'market' | 'pipeline' | 'deal' | 'leasing' | 'ask' | 'data' | 'activity';
 
 export const TABS: { key: TabKey; label: string; group: 'work' | 'admin' }[] = [
+  { key: 'market', label: 'Market', group: 'work' },
   { key: 'pipeline', label: 'Pipeline', group: 'work' },
   { key: 'deal', label: 'Deal Desk', group: 'work' },
   { key: 'leasing', label: 'Leasing', group: 'work' },
   { key: 'ask', label: 'Ask SubNest', group: 'work' },
+  { key: 'data', label: 'Data', group: 'admin' },
   { key: 'activity', label: 'Audit trail', group: 'admin' },
 ];
 
 const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
 const ICONS: Record<TabKey | 'how' | 'home', ReactNode> = {
+  market: (
+    <>
+      <path d="M8 14.25s-4.5-4.1-4.5-7.5a4.5 4.5 0 0 1 9 0c0 3.4-4.5 7.5-4.5 7.5z" {...stroke} />
+      <circle cx="8" cy="6.75" r="1.6" {...stroke} />
+    </>
+  ),
+  data: (
+    <>
+      <ellipse cx="8" cy="3.75" rx="5" ry="1.75" {...stroke} />
+      <path d="M3 3.75v8.5c0 1 2.25 1.75 5 1.75s5-.75 5-1.75v-8.5M3 8c0 1 2.25 1.75 5 1.75S13 9 13 8" {...stroke} />
+    </>
+  ),
   pipeline: (
     <>
       <rect x="2.25" y="2.75" width="3.25" height="10.5" rx="0.75" {...stroke} />

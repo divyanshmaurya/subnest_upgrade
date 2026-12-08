@@ -2,7 +2,7 @@
 // edits of the same thing by the same person within a short window are folded into one
 // entry so a slider drag does not write fifty lines.
 
-export type AuditCategory = 'deal' | 'memo' | 'approval' | 'pipeline' | 'export' | 'leasing' | 'ask' | 'workspace';
+export type AuditCategory = 'deal' | 'memo' | 'approval' | 'pipeline' | 'export' | 'leasing' | 'ask' | 'workspace' | 'market';
 
 export interface AuditEntry {
   id: string;

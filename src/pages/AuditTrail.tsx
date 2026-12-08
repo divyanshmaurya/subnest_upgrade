@@ -9,6 +9,7 @@ const CATS: { key: AuditCategory | 'all'; label: string }[] = [
   { key: 'memo', label: 'Memos' },
   { key: 'approval', label: 'Approvals' },
   { key: 'pipeline', label: 'Pipeline' },
+  { key: 'market', label: 'Market' },
   { key: 'export', label: 'Exports' },
   { key: 'workspace', label: 'Sign-ins' },
 ];
@@ -18,6 +19,7 @@ const TONE: Partial<Record<AuditCategory, 'info' | 'ok' | 'warn' | 'neutral' | '
   export: 'warn',
   pipeline: 'info',
   memo: 'brand',
+  market: 'info',
 };
 
 function when(iso: string): string {

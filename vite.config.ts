@@ -46,4 +46,6 @@ function devApi(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), devApi()],
+  // PGlite ships its own WebAssembly and data files; pre-bundling would break their URLs.
+  optimizeDeps: { exclude: ['@electric-sql/pglite'] },
 });
