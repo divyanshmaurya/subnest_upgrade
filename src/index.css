@@ -130,3 +130,20 @@ input[type='date'] {
 .subnest-tiles {
   filter: grayscale(1) brightness(1.06) contrast(0.92);
 }
+
+/* Building memo: Letter pages, nothing but the memo. */
+@media print {
+  @page {
+    size: letter;
+    margin: 0.55in 0.6in;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .memo {
+    font-size: 10.5px;
+  }
+  .memo-section {
+    break-inside: avoid;
+  }
+}

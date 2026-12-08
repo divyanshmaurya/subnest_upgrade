@@ -23,6 +23,7 @@ const MarketPage = lazy(() => import('./pages/MarketHome'));
 const TodayPage = lazy(() => import('./pages/Today').then((m) => ({ default: m.Today })));
 const PortfolioPage = lazy(() => import('./portfolio/PortfolioPage'));
 const SharePage = lazy(() => import('./pages/SharePage'));
+const MemoPage = lazy(() => import('./pages/MemoPage'));
 const DataPage = lazy(() => import('./pages/DataPage').then((m) => ({ default: m.DataPage })));
 
 const DEFAULT_TAB: TabKey = 'today';
@@ -92,8 +93,19 @@ function Gate() {
   const ws = useWorkspace();
   if (ws.recovering && ws.session) return <ResetPassword />;
   switch (ws.status) {
-    case 'ready':
+    case 'ready': {
+      // /app/memo/<bbl>: the printable building memo, without the app's frame.
+      const memoBbl = /^\/app\/memo\/(\d{10})\/?$/.exec(window.location.pathname)?.[1];
+      if (memoBbl)
+        return (
+          <RecordsProvider>
+            <Suspense fallback={<div className="min-h-dvh bg-slate-100" />}>
+              <MemoPage bbl={memoBbl} />
+            </Suspense>
+          </RecordsProvider>
+        );
       return <Workspace />;
+    }
     case 'onboarding':
       return <Onboarding />;
     case 'unconfigured':

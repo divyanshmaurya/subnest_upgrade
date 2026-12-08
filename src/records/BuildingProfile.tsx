@@ -356,6 +356,14 @@ export function BuildingProfile({ b, data, onClose, actions }: { b: Building; da
                 Add to portfolio
               </Button>
             )}
+            <a
+              className="inline-flex h-8 items-center rounded-lg bg-white px-3 text-[12.5px] font-semibold text-slate-800 ring-1 ring-slate-300 hover:bg-slate-50"
+              href={`/app/memo/${b.bbl}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Building memo
+            </a>
             <a className="ml-auto self-center text-[12px] font-semibold text-ink-700 hover:underline" href={`/app/market?bbl=${b.bbl}`}>
               Link to this building
             </a>
