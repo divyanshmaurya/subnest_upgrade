@@ -356,6 +356,10 @@ export async function runSync(opts: RunSyncOptions): Promise<RunSyncResult> {
         log(`${adapter.id}: ${rows.length} rows (${Date.now() - t0} ms)`);
       } catch (err) {
         const msg = (err as Error).message ?? String(err);
+        const failCursor = (err as { cursor?: Record<string, unknown> }).cursor;
+        if (failCursor && stateStorage) {
+          await stateStorage.put(`state/${adapter.id}.json`, JSON.stringify({ ...(ctx.cursor ?? {}), ...failCursor }), { contentType: JSON_TYPE, cacheControl: 'no-store' });
+        }
         const keep = !!base.file && base.rows > 0;
         setEntry({
           ...base,

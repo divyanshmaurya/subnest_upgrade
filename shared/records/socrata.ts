@@ -99,11 +99,11 @@ export class SocrataClient {
   async query<T = Record<string, string>>(
     dataset: string,
     q: SocrataQuery,
-    opts: { version?: string | null; timeoutMs?: number; noCache?: boolean; attempts?: number } = {},
+    opts: { version?: string | null; timeoutMs?: number; noCache?: boolean; attempts?: number; retryTimeouts?: boolean } = {},
   ): Promise<T[]> {
     const url = socrataUrl(this.domain, dataset, q);
     const key = opts.noCache ? null : `${url}#${opts.version ?? ''}`;
-    return this.http.getJson<T[]>(url, { cacheKey: key, timeoutMs: opts.timeoutMs, attempts: opts.attempts });
+    return this.http.getJson<T[]>(url, { cacheKey: key, timeoutMs: opts.timeoutMs, attempts: opts.attempts, retryTimeouts: opts.retryTimeouts });
   }
 
   /** Page through a query with $limit/$offset until a short page. Needs a stable $order. */

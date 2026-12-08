@@ -94,7 +94,7 @@ export class HttpClient {
    * GET a URL as text. `cacheKey` (when given and a cache is set) makes a re-run free; pass a key
    * that changes when the publisher's data changes.
    */
-  async getText(url: string, opts: { cacheKey?: string | null; timeoutMs?: number; headers?: Record<string, string>; attempts?: number } = {}): Promise<string> {
+  async getText(url: string, opts: { cacheKey?: string | null; timeoutMs?: number; headers?: Record<string, string>; attempts?: number; retryTimeouts?: boolean } = {}): Promise<string> {
     const cache = this.opts.cache;
     if (cache && opts.cacheKey) {
       const hit = await cache.get(opts.cacheKey);
@@ -131,7 +131,8 @@ export class HttpClient {
       } catch (err) {
         lastErr = err;
         const status = err instanceof HttpError ? err.status : 0;
-        const retryable = status === 0 || status === 429 || status >= 500;
+        const timedOut = err instanceof Error && err.name === 'AbortError';
+        const retryable = (status === 0 && (!timedOut || opts.retryTimeouts !== false)) || status === 429 || status >= 500;
         if (!retryable || i === attempts - 1) break;
         await sleep(Math.min(60_000, backoff * 2 ** i));
       }
@@ -140,7 +141,7 @@ export class HttpClient {
     throw new Error(String(lastErr));
   }
 
-  async getJson<T>(url: string, opts: { cacheKey?: string | null; timeoutMs?: number; headers?: Record<string, string>; attempts?: number } = {}): Promise<T> {
+  async getJson<T>(url: string, opts: { cacheKey?: string | null; timeoutMs?: number; headers?: Record<string, string>; attempts?: number; retryTimeouts?: boolean } = {}): Promise<T> {
     const text = await this.getText(url, opts);
     try {
       return JSON.parse(text) as T;

@@ -11,6 +11,8 @@ import type { PropertyCharge } from './types.js';
 
 export const CHARGES_DATASET = 'scjx-j6np';
 export const CHARGES_MIN = 50_000;
+const TIMEOUT_NOTE =
+  'The one grouped query over this very large dataset timed out; charges are fetched per building on the live profile and left out of Targets until a later run succeeds';
 
 export interface ChargeGroup {
   parid: string;
@@ -43,9 +45,16 @@ export const chargesAdapter: SourceAdapter<PropertyCharge, { groups: ChargeGroup
   publisher: 'NYC Department of Finance',
   dataset: CHARGES_DATASET,
   url: `https://data.cityofnewyork.us/d/${CHARGES_DATASET}`,
-  check: (ctx) => cityCheck(ctx, CHARGES_DATASET, true),
+  async check(ctx) {
+    const c = await cityCheck(ctx, CHARGES_DATASET, true);
+    if (c.changed && ctx.cursor?.timedOutVersion === c.version && !(ctx.previous?.rows ?? 0)) {
+      return { ...c, changed: false, skip: { state: 'not_loaded', note: TIMEOUT_NOTE } };
+    }
+    return c;
+  },
   async fetch(ctx, check) {
-    const groups = await ctx.socrata.query<ChargeGroup>(
+    const groups = await ctx.socrata
+      .query<ChargeGroup>(
       CHARGES_DATASET,
       {
         select: 'parid, extractdt, sum(sum_bal) as bal, max(act_install) as plan',
@@ -54,8 +63,14 @@ export const chargesAdapter: SourceAdapter<PropertyCharge, { groups: ChargeGroup
         having: `sum(sum_bal) >= ${CHARGES_MIN}`,
         limit: 200_000,
       },
-      { version: check.version, timeoutMs: 170_000, attempts: 2 },
-    );
+      { version: check.version, timeoutMs: 170_000, attempts: 6, retryTimeouts: false },
+      )
+      .catch((err: Error) => {
+        const timedOut = err.name === 'AbortError' || /abort/i.test(err.message);
+        if (!timedOut) throw err;
+        // Remember the timeout so the hourly job doesn't retry until the publisher updates.
+        throw Object.assign(new Error(TIMEOUT_NOTE), { cursor: { timedOutVersion: check.version } });
+      });
     return { groups };
   },
   async normalize(raw, ctx) {

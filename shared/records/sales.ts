@@ -1,6 +1,6 @@
 /**
  * Annualized sales `w2pb-icbu`: sales of $1M or more since 2019 on snapshot lots, no $0
- * transfers. Where ACRIS holds the same sale (a deed on the lot within 120 days with an amount
+ * transfers, and no co-op or condo unit sales (a co-op apartment shares the building's lot). Where ACRIS holds the same sale (a deed on the lot within 120 days with an amount
  * within 1%), the ACRIS document id is noted; the ACRIS document stays the primary record.
  */
 import { parseBbl } from '../addressMatch.js';
@@ -40,6 +40,8 @@ export function normalizeSales(rows: Row[], snapshot: Set<string>, docs: Recorde
     const price = num(r.sale_price);
     const date = isoDate(r.sale_date);
     if (!bbl || !snapshot.has(bbl) || price == null || price < SALES_MIN || !date) continue;
+    // Co-op apartments share the building's lot: a unit sale is not a sale of the building.
+    if (str(r.apartment_number) || /COOPS|CONDO/i.test(r.building_class_category ?? '')) continue;
     const key = `${bbl}|${date}|${price}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -68,7 +70,7 @@ export const salesAdapter: SourceAdapter<RecordedSale, { rows: Row[] }> = {
     const rows = await ctx.socrata.queryAll<Row>(
       SALES_DATASET,
       {
-        select: 'bbl,address,gross_square_feet,building_class_at_time_of,sale_price,sale_date',
+        select: 'bbl,address,apartment_number,building_class_category,gross_square_feet,building_class_at_time_of,sale_price,sale_date',
         where: `borough='${ctx.borough.number}' AND sale_price>=${SALES_MIN} AND sale_date>='${SALES_SINCE}'`,
         order: ':id',
       },
@@ -83,7 +85,7 @@ export const salesAdapter: SourceAdapter<RecordedSale, { rows: Row[] }> = {
     return {
       rows,
       period: `Sales ${SALES_SINCE} to ${last ?? 'latest'}`,
-      thresholds: `sale price >= $${SALES_MIN.toLocaleString('en-US')} since ${SALES_SINCE}; lots in the building snapshot; ACRIS match = deed on the lot within 120 days and 1% of the price`,
+      thresholds: `sale price >= $${SALES_MIN.toLocaleString('en-US')} since ${SALES_SINCE}; lots in the building snapshot; co-op and condo unit sales left out; ACRIS match = deed on the lot within 120 days and 1% of the price`,
     };
   },
   validate: (rows) => rows,
