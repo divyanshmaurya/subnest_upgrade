@@ -1,6 +1,6 @@
 # Moving subnest.ai from Vercel to AWS Amplify
 
-Status on 2026-12-08, 01:20 ET: both names still serve the Vercel build.
+Status on 2026-12-08, 01:30 ET: both names still point to Vercel (A 216.198.79.1 and the vercel-dns CNAME) and serve the Vercel build.
 
 | Name | DNS today (GoDaddy) | TTL | Serves |
 |---|---|---|---|
@@ -13,7 +13,7 @@ Nameservers: `ns43.domaincontrol.com`, `ns44.domaincontrol.com` (GoDaddy).
 Amplify app: `d3nqg9e784lz97` in us-east-1, branch `main`, default address
 `https://main.d3nqg9e784lz97.amplifyapp.com`.
 
-## 1. What was verified on the Amplify address (01:40 ET)
+## 1. What was verified on the Amplify address (01:30 ET)
 
 - `version.json` answers with `"host": "aws-amplify"`, the commit Amplify built, the AI address and the data address `https://d2n0105k6ebqic.cloudfront.net`.
 - The product site loads, and the four security headers from `customHttp.yml` arrive (`x-frame-options: DENY`, `x-content-type-options: nosniff`, `referrer-policy`, `permissions-policy`).
