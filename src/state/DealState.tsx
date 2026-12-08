@@ -7,7 +7,6 @@ import { checkNumbersGrounded, type GroundingResult } from '../../shared/groundi
 import { todayInNewYork } from '../../shared/dates';
 import { MAX_INPUT_CHARS } from '../../shared/aiContract';
 import { askAI, AIUnavailableError } from '../lib/askAI';
-import { SAMPLE_MEMO_TEXT } from '../data/sampleMemo';
 import { useWorkspace, type DealDocument } from './Workspace';
 import { FIELD_DEFS } from '../../shared/types';
 import { strField } from '../../shared/deal';
@@ -37,7 +36,6 @@ interface DealContextValue {
   extractStatus: Status;
   extractError: string | null;
   runExtraction: (text?: string, label?: string) => Promise<void>;
-  loadSample: () => Promise<void>;
   updateField: (key: FieldKey, value: FieldValue | null) => void;
   updateRow: (id: string, patch: Partial<RentRollRow>) => void;
   financing: FinancingInputs;
@@ -56,7 +54,7 @@ interface DealContextValue {
   /** Snapshot of the current underwriting, saved with the pipeline deal. */
   snapshot: () => DealDocument | null;
   /** Reopen a saved underwriting without calling the AI again. */
-  restore: (doc: DealDocument) => void;
+  restore: (doc: DealDocument, note?: string) => void;
 }
 
 const DealContext = createContext<DealContextValue | null>(null);
@@ -87,7 +85,7 @@ export function DealProvider({ children }: { children: ReactNode }) {
     async (text?: string, label?: string) => {
       const doc = (text ?? sourceText).trim();
       if (!doc) {
-        setExtractError('Paste some text, upload a PDF or load the sample memo first.');
+        setExtractError('Paste some text or upload a PDF first.');
         setExtractStatus('error');
         return;
       }
@@ -116,7 +114,6 @@ export function DealProvider({ children }: { children: ReactNode }) {
     [sourceText, setSource, sourceLabel, log],
   );
 
-  const loadSample = useCallback(() => runExtraction(SAMPLE_MEMO_TEXT, 'Sample offering memo (fictional)'), [runExtraction]);
 
   const exRef = useRef(extraction);
   exRef.current = extraction;
@@ -230,11 +227,11 @@ export function DealProvider({ children }: { children: ReactNode }) {
     return { v: 1, sourceText, sourceLabel, extraction, financing, returnsAssumptions, memo };
   }, [extraction, sourceText, sourceLabel, financing, returnsAssumptions, memo]);
 
-  const restore = useCallback((doc: DealDocument) => {
+  const restore = useCallback((doc: DealDocument, note = 'Saved underwriting') => {
     setSourceText(doc.sourceText);
     setSourceLabel(doc.sourceLabel);
     setExtraction(doc.extraction as MemoExtraction);
-    setExtractionMeta({ mode: 'live', note: 'Saved underwriting' });
+    setExtractionMeta({ mode: 'live', note });
     setFinancingRaw((doc.financing as FinancingInputs) ?? DEFAULT_FINANCING);
     setReturnsRaw((doc.returnsAssumptions as ReturnsAssumptions) ?? DEFAULT_RETURNS);
     setMemo((doc.memo as MemoDraft | null) ?? null);
@@ -254,7 +251,6 @@ export function DealProvider({ children }: { children: ReactNode }) {
     extractStatus,
     extractError,
     runExtraction,
-    loadSample,
     updateField,
     updateRow,
     financing,

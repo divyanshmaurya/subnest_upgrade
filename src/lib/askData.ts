@@ -6,7 +6,7 @@ import type { AskData, AskInput, AskTurn } from '../../shared/askTools';
 import type { FinancingInputs, InquiryExtraction, MemoExtraction, Sourced } from '../../shared/types';
 import type { ReturnsAssumptions } from '../../shared/returns';
 import type { InquiryView } from '../state/LeasingState';
-import { BUILDINGS, SUITES } from '../data/portfolio';
+import type { Building, Suite } from '../../shared/types';
 
 /** The tools only read inquiry values, so the quotes stay in the browser. */
 function slimExtraction(ex: InquiryExtraction): InquiryExtraction {
@@ -23,12 +23,13 @@ export function buildAskInput(
   deal: { extraction: MemoExtraction; financing: FinancingInputs; returns?: ReturnsAssumptions } | null,
   views: InquiryView[],
   today: string,
+  portfolio: { buildings: Building[]; suites: Suite[] } = { buildings: [], suites: [] },
 ): { input: AskInput; trimmed: boolean } {
   const data: AskData = {
     today,
     deal: deal ? { extraction: deal.extraction, financing: deal.financing, returns: deal.returns } : null,
-    buildings: BUILDINGS,
-    suites: SUITES,
+    buildings: portfolio.buildings,
+    suites: portfolio.suites,
     inquiries: views.map((v) => ({
       inquiry: { id: v.inquiry.id, channel: v.inquiry.channel, from: v.inquiry.from, receivedAt: v.inquiry.receivedAt, subject: v.inquiry.subject },
       extraction: v.analysis ? slimExtraction(v.analysis.extraction) : null,

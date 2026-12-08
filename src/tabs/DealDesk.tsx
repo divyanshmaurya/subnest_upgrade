@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useWorkspace } from '../state/Workspace';
 import { dealFromDesk, slug } from '../../shared/pipeline';
-import { SAMPLE_DEAL_ID } from '../data/pipeline';
-import { syntheticDeal } from '../data/syntheticDeals';
 import { strField } from '../../shared/deal';
 import { useDeal } from '../state/DealState';
 import { SourcePanel } from '../deal/SourcePanel';
+import { PublicRecordStrip } from '../deal/PublicRecordStrip';
 import { PropertyHeader } from '../deal/PropertyHeader';
 import { CrossChecks } from '../deal/CrossChecks';
 import { FieldsTable } from '../deal/FieldsTable';
@@ -36,11 +35,6 @@ export function DealDesk() {
     void (async () => {
       const doc = await ws.loadDealDocument(req.dealId);
       if (doc) return d.restore(doc);
-      if (req.dealId === SAMPLE_DEAL_ID) void d.loadSample();
-      else {
-        const syn = syntheticDeal(req.dealId);
-        if (syn) void d.runExtraction(syn.text, syn.title);
-      }
     })();
   }, [ws.openRequest, ws, d]);
   return (
@@ -54,12 +48,14 @@ export function DealDesk() {
         <>
           <SourcePanel />
           <PropertyHeader />
+          <PublicRecordStrip />
           <DealViews />
         </>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <div className="min-w-0">
+          <div className="min-w-0 space-y-4 sm:space-y-5">
             <SourcePanel />
+            <PublicRecordStrip />
           </div>
           <Safeguards />
         </div>
@@ -163,7 +159,6 @@ function SaveToPipeline() {
     const deal = dealFromDesk(d.extraction, d.metrics, d.returns, {
       owner: ws.user.name,
       now: new Date().toISOString(),
-      sampleMemo: /sample|synthetic/i.test(d.sourceLabel),
     });
     const existed = ws.deals.find((x) => x.id === deal.id);
     // Keep the stage and owner a teammate may have set.
@@ -180,13 +175,13 @@ function SaveToPipeline() {
   );
 }
 
-/** Shown before a memo is loaded: what the sample is and how the figures are kept honest. */
+/** Shown before a memo is loaded: how the figures are kept honest. */
 function Safeguards() {
   return (
     <aside className="rounded-xl bg-ink-900 px-5 py-5 text-white shadow-[0_1px_2px_rgba(13,32,26,0.2)] sm:px-6 sm:py-6">
       <Eyebrow className="text-brass-300">How the figures are kept honest</Eyebrow>
       <p className="mt-2 text-[13.5px] leading-relaxed text-ink-100">
-        The sample is a fictional 22-story Midtown South office building with 14 tenants and one figure that doesn’t reconcile.
+        Upload a memo you received. Each figure keeps its source quote, the math runs in code, and the building is matched to the city’s public record.
       </p>
       <ol className="mt-5 space-y-4 border-t border-white/10 pt-5">
         {SAFEGUARDS.map((s, i) => (

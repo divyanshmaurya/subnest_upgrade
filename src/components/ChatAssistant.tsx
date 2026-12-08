@@ -199,6 +199,7 @@ export function ChatAssistant() {
         deal.extraction ? { extraction: deal.extraction, financing: deal.financing, returns: deal.returnsAssumptions } : null,
         l.views,
         l.today,
+        { buildings: l.buildings, suites: l.suites },
       );
       return {
         ...input,

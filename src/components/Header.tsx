@@ -54,21 +54,24 @@ export function ModeBadge({ tint = 'light' }: { tint?: Tint }) {
   );
 }
 
-export type TabKey = 'market' | 'pipeline' | 'deal' | 'leasing' | 'data' | 'activity';
+export type TabKey = 'today' | 'market' | 'pipeline' | 'deal' | 'portfolio' | 'leasing' | 'data' | 'activity';
 
-export type NavGroup = 'acquisitions' | 'portfolio' | 'firm';
+export type NavGroup = 'home' | 'acquisitions' | 'portfolio' | 'firm';
 
 /** The sidebar, grouped by desk. */
 export const NAV_GROUPS: { key: NavGroup; label: string }[] = [
+  { key: 'home', label: '' },
   { key: 'acquisitions', label: 'Acquisitions' },
   { key: 'portfolio', label: 'Portfolio' },
   { key: 'firm', label: 'Firm' },
 ];
 
 export const TABS: { key: TabKey; label: string; group: NavGroup }[] = [
+  { key: 'today', label: 'Today', group: 'home' },
   { key: 'market', label: 'Market', group: 'acquisitions' },
   { key: 'pipeline', label: 'Pipeline', group: 'acquisitions' },
   { key: 'deal', label: 'Deal Desk', group: 'acquisitions' },
+  { key: 'portfolio', label: 'Portfolio', group: 'portfolio' },
   { key: 'leasing', label: 'Leasing', group: 'portfolio' },
   { key: 'data', label: 'Data', group: 'firm' },
   { key: 'activity', label: 'Audit trail', group: 'firm' },
@@ -125,6 +128,18 @@ const ICONS: Record<TabKey | 'ask' | 'how' | 'home', ReactNode> = {
       <circle cx="8" cy="8" r="6.25" {...stroke} />
       <path d="M8 7.25v3.5" {...stroke} />
       <circle cx="8" cy="5" r="0.85" fill="currentColor" />
+    </>
+  ),
+  portfolio: (
+    <>
+      <path d="M3 13.5V5.5l5-3 5 3v8" {...stroke} />
+      <path d="M6 13.5v-4h4v4M2 13.5h12" {...stroke} />
+    </>
+  ),
+  today: (
+    <>
+      <rect x="2.5" y="3.5" width="11" height="10" rx="1.5" {...stroke} />
+      <path d="M2.5 6.5h11M5.5 2v3M10.5 2v3" {...stroke} />
     </>
   ),
   home: (
@@ -254,7 +269,7 @@ export function Sidebar({ tab, onTab, onHow, howOpen, onTeam }: { tab: TabKey; o
         <div role="tablist" className="flex min-w-0 flex-1 overflow-x-auto lg:block lg:overflow-visible">
           {groups.map((g) => (
             <div key={g.key} className="flex lg:mb-5 lg:block">
-              <div className="hidden px-3 pb-2 text-[10.5px] font-bold tracking-[0.14em] text-ink-400 uppercase lg:block">{g.label}</div>
+              {g.label && <div className="hidden px-3 pb-2 text-[10.5px] font-bold tracking-[0.14em] text-ink-400 uppercase lg:block">{g.label}</div>}
               {TABS.filter((t) => t.group === g.key).map((t) => {
                 const active = tab === t.key;
                 return (

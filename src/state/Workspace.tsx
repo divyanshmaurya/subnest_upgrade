@@ -131,6 +131,8 @@ interface WorkspaceValue {
 }
 
 const Ctx = createContext<WorkspaceValue | null>(null);
+/** For the local dev harness (dev-harness.html, never shipped). */
+export const WorkspaceContext = Ctx;
 
 let seq = 0;
 const newId = () => `${Date.now().toString(36)}-${(seq++).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;

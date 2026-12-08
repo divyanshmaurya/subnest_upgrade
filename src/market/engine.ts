@@ -1,13 +1,12 @@
 // The SQL side of the data-access layer: Postgres compiled to WebAssembly (PGlite), loaded
-// only when a Market or Data page first needs it, with the same schema (db/schema.sql) and the
-// same rows (shared/marketSql.ts) a hosted Postgres would get from db/seed.ts.
+// only when the Data page first needs it, with the schema in db/schema.sql and the public records
+// (shared/recordsSql.ts) loaded on top.
 // Nothing here talks to a network: the engine and the data ship with the app.
 
 import { useSyncExternalStore } from 'react';
 import type { PGlite } from '@electric-sql/pglite';
 import schemaSql from '../../db/schema.sql?raw';
-import { getMarketTables } from '../../shared/marketData';
-import { scoresToSql, tablesToSql } from '../../shared/marketSql';
+import { scoresToSql } from '../../shared/marketSql';
 import type { ScoredListing } from '../../shared/marketAnalytics';
 import type { MarketId } from '../../shared/marketTypes';
 
@@ -48,7 +47,7 @@ export function getEngine(): Promise<PGlite> {
       const { PGlite } = await import('@electric-sql/pglite');
       const db = await PGlite.create();
       await db.exec(schemaSql);
-      for (const id of ['nyc', 'london'] as MarketId[]) await db.exec(tablesToSql(getMarketTables(id)));
+      // Only the schema: the public records load on top (loadRecordsIntoEngine). No sample rows.
       set({ status: 'ready', loadMs: Math.round(performance.now() - t0) });
       return db;
     })().catch((e: unknown) => {
@@ -96,4 +95,25 @@ export function runQuery(sql: string, params: unknown[] = []): Promise<QueryResu
     });
     return out;
   });
+}
+
+let recordsLoaded: Promise<void> | null = null;
+let recordsState: 'idle' | 'loading' | 'ready' | 'error' = 'idle';
+export const recordsEngineState = () => recordsState;
+
+/** Loads the public records into the browser's Postgres once, the first time a page needs them. */
+export function loadRecordsIntoEngine(sql: () => string): Promise<void> {
+  if (!recordsLoaded) {
+    recordsState = 'loading';
+    recordsLoaded = enqueue(async (db) => {
+      await db.exec(sql());
+      recordsState = 'ready';
+      listeners.forEach((l) => l());
+    }).catch((e: unknown) => {
+      recordsState = 'error';
+      recordsLoaded = null;
+      throw e;
+    });
+  }
+  return recordsLoaded;
 }

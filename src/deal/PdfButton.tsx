@@ -4,7 +4,6 @@ import { Button, Note } from '../components/ui';
 import { PdfReadError, readPdfText } from '../lib/pdfText';
 import { MAX_INPUT_CHARS } from '../../shared/aiContract';
 
-const SAMPLE_PDF_URL = '/sample-offering-memo.pdf';
 
 export function PdfButton({ disabled }: { disabled?: boolean }) {
   const d = useDeal();
@@ -49,19 +48,6 @@ export function PdfButton({ disabled }: { disabled?: boolean }) {
       <input ref={input} type="file" accept="application/pdf,.pdf" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => onFile(e.target.files?.[0])} />
       <Button variant="primary" disabled={busy} loading={!!reading} onClick={() => input.current?.click()}>
         Upload PDF
-      </Button>
-      <Button
-        variant="ghost"
-        disabled={busy}
-        onClick={() =>
-          void load('sample-offering-memo.pdf', async () => {
-            const res = await fetch(SAMPLE_PDF_URL);
-            if (!res.ok) throw new PdfReadError('The sample PDF is not available.');
-            return res.arrayBuffer();
-          })
-        }
-      >
-        Try the sample PDF
       </Button>
       {(reading || error || info) && (
         <div className="w-full">

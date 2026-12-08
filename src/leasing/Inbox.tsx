@@ -29,7 +29,8 @@ function timeLabel(iso: string): string {
 export function Inbox({ onOpen }: { onOpen: (id: string) => void }) {
   const l = useLeasing();
   return (
-    <Card title="Inbox" subtitle="Inbound inquiries for vacant space" bodyClassName="p-0 sm:p-0">
+    <Card title="Inbox" subtitle="Inquiries you have pasted in" bodyClassName="p-0 sm:p-0">
+      {l.views.length === 0 && <p className="px-4 py-3 text-[12.5px] text-slate-500">No inquiries yet. Paste a tenant or broker email below to add one.</p>}
       <ul className="divide-y divide-slate-100" role="listbox" aria-label="Inquiries">
         {l.views.map((v: InquiryView) => {
           const selected = v.inquiry.id === l.selectedId;

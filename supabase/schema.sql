@@ -50,6 +50,16 @@ create table if not exists public.deals (
   primary key (workspace_id, id)
 );
 
+-- Portfolio: the buildings a firm owns, with rent roll, debt, partners and cash flows in data.
+create table if not exists public.assets (
+  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  id text not null check (char_length(id) <= 200),
+  data jsonb not null,
+  updated_by uuid references auth.users (id) on delete set null default auth.uid(),
+  updated_at timestamptz not null default now(),
+  primary key (workspace_id, id)
+);
+
 -- The underwriting behind a pipeline deal: source text, reviewed extraction, financing
 -- and returns assumptions, memo draft. Lets anyone on the team reopen it in Deal Desk.
 create table if not exists public.deal_documents (
@@ -106,6 +116,7 @@ alter table public.workspaces enable row level security;
 alter table public.workspace_members enable row level security;
 alter table public.workspace_invites enable row level security;
 alter table public.deals enable row level security;
+alter table public.assets enable row level security;
 alter table public.deal_documents enable row level security;
 alter table public.approvals enable row level security;
 alter table public.audit_events enable row level security;
@@ -134,6 +145,15 @@ drop policy if exists deals_update on public.deals;
 create policy deals_update on public.deals for update using (public.is_member(workspace_id)) with check (public.is_member(workspace_id));
 drop policy if exists deals_delete on public.deals;
 create policy deals_delete on public.deals for delete using (public.is_admin(workspace_id));
+
+drop policy if exists assets_select on public.assets;
+create policy assets_select on public.assets for select using (public.is_member(workspace_id));
+drop policy if exists assets_insert on public.assets;
+create policy assets_insert on public.assets for insert with check (public.is_member(workspace_id));
+drop policy if exists assets_update on public.assets;
+create policy assets_update on public.assets for update using (public.is_member(workspace_id)) with check (public.is_member(workspace_id));
+drop policy if exists assets_delete on public.assets;
+create policy assets_delete on public.assets for delete using (public.is_admin(workspace_id));
 
 drop policy if exists docs_select on public.deal_documents;
 create policy docs_select on public.deal_documents for select using (public.is_member(workspace_id));

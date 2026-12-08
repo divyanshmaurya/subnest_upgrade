@@ -24,9 +24,9 @@ function esNumber(n: number, decimals = 0): string {
 export function describeSuiteIn(m: SuiteMatch, lang: string): string {
   const s = m.suite;
   if (lang.startsWith('es')) {
-    return `Suite ${s.suite}, ${m.building.name} (${m.building.address}), piso ${s.floor}: ${esNumber(s.sf)} pies cuadrados a US$${esNumber(s.askingRent, 2)} por pie cuadrado al año, disponible desde el ${esDate(s.availableDate)}`;
+    return `Suite ${s.suite}, ${m.building.name} (${m.building.address}), piso ${s.floor}: ${esNumber(s.sf)} pies cuadrados ${s.askingRent == null ? 'con renta a consultar' : `a US$${esNumber(s.askingRent, 2)} por pie cuadrado al año`}, disponible desde el ${esDate(s.availableDate)}`;
   }
-  return `Suite ${s.suite}, ${m.building.name} (${m.building.address}), floor ${s.floor}: ${fmtSf(s.sf)} at ${fmtPsf(s.askingRent)}/SF, available ${fmtDate(s.availableDate)}`;
+  return `Suite ${s.suite}, ${m.building.name} (${m.building.address}), floor ${s.floor}: ${fmtSf(s.sf)} at ${s.askingRent == null ? 'a rent upon request' : `${fmtPsf(s.askingRent)}/SF`}, available ${fmtDate(s.availableDate)}`;
 }
 
 // ------------------------------------------------------------ reply

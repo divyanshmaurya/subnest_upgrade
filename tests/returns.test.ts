@@ -15,7 +15,7 @@ import {
 } from '../shared/returns.js';
 import { annualDebtService } from '../shared/deal.js';
 import type { MemoExtraction, RentRollRow } from '../shared/types.js';
-import { SAMPLE_EXTRACTION } from '../src/data/sampleExtraction.js';
+import { SAMPLE_EXTRACTION } from './fixtures/sampleExtraction.js';
 
 const AS_OF = '2026-12-01';
 const FIN = { ltv: 0.6, rate: 0.0625, amortYears: 30 };

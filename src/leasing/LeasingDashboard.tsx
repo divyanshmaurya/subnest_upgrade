@@ -5,11 +5,12 @@ import { fmtPct, fmtSf } from '../../shared/format';
 import { BarList } from '../components/BarList';
 import { Button, Card } from '../components/ui';
 import { Num } from '../components/Provenance';
-import { BUILDINGS, SUITES } from '../data/portfolio';
 
 export function LeasingDashboard() {
   const l = useLeasing();
-  const vacancy = useMemo(() => vacancyByBuilding(BUILDINGS, SUITES), []);
+  const BUILDINGS = l.buildings;
+  const SUITES = l.suites.filter((s) => s.status === 'vacant');
+  const vacancy = useMemo(() => vacancyByBuilding(BUILDINGS, SUITES), [BUILDINGS, SUITES]);
   const pipeline = pipelineByStage(l.views.map((v) => ({ band: v.score?.band ?? null, sent: !!v.sentAt })));
   const unanalyzed = l.views.filter((v) => !v.analysis).length;
   const working = l.views.some((v) => v.status === 'working');
@@ -24,7 +25,7 @@ export function LeasingDashboard() {
           <>
             Portfolio:{' '}
             <Num prov={{ kind: 'formula', label: 'Portfolio vacancy', formula: 'Vacant SF ÷ total SF, all buildings', calc: `${fmtSf(totalVacant)} ÷ ${fmtSf(totalSf)} = ${fmtPct(totalVacant / totalSf, 1)}` }}>
-              {fmtPct(totalVacant / totalSf, 1)}
+              {totalSf ? fmtPct(totalVacant / totalSf, 1) : '—'}
             </Num>{' '}
             vacant across {SUITES.length} suites
           </>

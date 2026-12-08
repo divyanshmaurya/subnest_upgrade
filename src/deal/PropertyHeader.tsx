@@ -26,7 +26,7 @@ export function PropertyHeader() {
     <section aria-labelledby="deal-name" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(26,26,24,0.04)]">
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 px-4 pt-5 pb-4 sm:px-6">
         <div className="min-w-0">
-          <Eyebrow>Offering memorandum</Eyebrow>
+          <Eyebrow>{/^Public record/.test(d.sourceLabel) ? 'Built from the public record' : 'Offering memorandum'}</Eyebrow>
           <h2 id="deal-name" className="mt-1 font-serif text-[26px] leading-tight font-medium tracking-[-0.015em] text-slate-900 sm:text-[30px]">
             {name ?? 'Extracted deal'}
           </h2>

@@ -4,8 +4,8 @@ import { annualDebtService, computeDealMetrics } from '../shared/deal.js';
 import { appendAudit, auditCsv, COALESCE_MS, type AuditEntry } from '../shared/audit.js';
 import { dealFromDesk, pipelineTotals, stageSummary, upsertDeal, withMetrics, type PipelineDeal } from '../shared/pipeline.js';
 import { analyzeReturns, DEFAULT_RETURNS } from '../shared/returns.js';
-import { SAMPLE_EXTRACTION } from '../src/data/sampleExtraction.js';
-import { SAMPLE_DEAL_ID, SAMPLE_PIPELINE } from '../src/data/pipeline.js';
+import { SAMPLE_EXTRACTION } from './fixtures/sampleExtraction.js';
+import { SAMPLE_DEAL_ID, SAMPLE_PIPELINE } from './fixtures/pipeline.js';
 
 describe('debt sizing', () => {
   const base = { price: 100_000_000, noi: 6_000_000, rate: 0.07, amortYears: 30, maxLtv: 0.65, minDscr: 1.25, minDebtYield: 0.09 };

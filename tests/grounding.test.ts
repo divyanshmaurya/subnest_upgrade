@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkNumbersGrounded, extractNumbers, quoteAppearsIn } from '../shared/grounding.js';
-import { SAMPLE_EXTRACTION } from '../src/data/sampleExtraction.js';
-import { SAMPLE_MEMO_TEXT } from '../src/data/sampleMemo.js';
+import { SAMPLE_EXTRACTION } from './fixtures/sampleExtraction.js';
+import { SAMPLE_MEMO_TEXT } from './fixtures/sampleMemo.js';
 import { buildMemoInput, templateMemo } from '../shared/memo.js';
 import { analyzeReturns, DEFAULT_RETURNS } from '../shared/returns.js';
 import { computeDealMetrics, crossChecks, reviewFlags } from '../shared/deal.js';

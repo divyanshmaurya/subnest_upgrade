@@ -260,7 +260,8 @@ export function InquiryDetail() {
     if (id && needsReply) void l.draftReply(id);
   }, [id, needsReply]);
 
-  if (!v) return null;
+  if (!v)
+    return <p className="rounded-xl bg-white px-5 py-6 text-[13px] text-slate-500 ring-1 ring-slate-200">Select an inquiry, or paste one, to see its requirement, the matching suites from your portfolio and a drafted reply.</p>;
   const ex = v.analysis?.extraction;
 
   return (

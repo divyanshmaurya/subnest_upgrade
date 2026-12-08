@@ -1,4 +1,4 @@
-// Builds public/sample-offering-memo.pdf from the sample memo text: a small, dependency-free
+// Builds tests/fixtures/sample-offering-memo.pdf (a test input) from the sample memo text: a small, dependency-free
 // PDF writer (standard fonts, WinAnsi encoding, text only). Deterministic output, so the test
 // can check the committed file still matches the text. Regenerate with `npm run sample-pdf`.
 

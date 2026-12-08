@@ -20,8 +20,9 @@ import { describeSuiteIn } from '../../shared/leasingFallback';
 import { checkNumbersGrounded, type GroundingResult } from '../../shared/grounding';
 import { todayInNewYork } from '../../shared/dates';
 import { askAI, AIUnavailableError } from '../lib/askAI';
-import { BUILDINGS, SUITES } from '../data/portfolio';
-import { SAMPLE_INQUIRIES } from '../data/inquiries';
+import { usePortfolioOptional } from './Portfolio';
+import { availabilities, type Availability } from '../../shared/availabilities';
+import type { Building } from '../../shared/types';
 import type { ResultMeta } from './DealState';
 
 export const SENDER_NAME = 'The Leasing Team';
@@ -56,6 +57,9 @@ export interface InquiryView extends Record_ {
 
 interface LeasingContextValue {
   today: string;
+  /** Vacant and coming-available suites from the portfolio's rent rolls. */
+  suites: Availability[];
+  buildings: Building[];
   views: InquiryView[];
   selectedId: string;
   select: (id: string) => void;
@@ -76,11 +80,12 @@ export function inquiryText(q: Inquiry): string {
 
 export function LeasingProvider({ children }: { children: ReactNode }) {
   const today = useMemo(() => todayInNewYork(), []);
-  const [records, setRecords] = useState<Record<string, Record_>>(() =>
-    Object.fromEntries(SAMPLE_INQUIRIES.map((q) => [q.id, { inquiry: q, status: 'idle', replyStatus: 'idle' } as Record_])),
-  );
-  const [order, setOrder] = useState<string[]>(() => SAMPLE_INQUIRIES.map((q) => q.id));
-  const [selectedId, setSelectedId] = useState<string>(SAMPLE_INQUIRIES[0].id);
+  // The inbox starts empty and fills from pasted emails. Suites come from the portfolio's rent rolls.
+  const [records, setRecords] = useState<Record<string, Record_>>({});
+  const [order, setOrder] = useState<string[]>([]);
+  const [selectedId, setSelectedId] = useState<string>('');
+  const portfolio = usePortfolioOptional();
+  const avail = useMemo(() => availabilities(portfolio?.assets ?? [], today), [portfolio?.assets, today]);
   const recordsRef = useRef(records);
   recordsRef.current = records;
 
@@ -95,12 +100,12 @@ export function LeasingProvider({ children }: { children: ReactNode }) {
         .filter(Boolean)
         .map((rec) => {
           const ex = rec.analysis?.extraction;
-          const matches = ex && !ex.isSpam ? matchSuites(requirementOf(ex), SUITES, BUILDINGS) : [];
+          const matches = ex && !ex.isSpam ? matchSuites(requirementOf(ex), avail.suites, avail.buildings) : [];
           const score = ex ? scoreLead(ex, matches, today) : null;
           const routing = score ? routeLead(score.band) : null;
           return { ...rec, matches, score, routing, stage: stageOf(score?.band ?? null, !!rec.sentAt) };
         }),
-    [records, order, today],
+    [records, order, today, avail],
   );
 
   const analyze = useCallback(
@@ -190,10 +195,10 @@ export function LeasingProvider({ children }: { children: ReactNode }) {
       const firstLine = text.trim().split('\n')[0].slice(0, 70);
       const inquiry: Inquiry = {
         id,
-        channel: 'Your test',
-        from: 'Test inquiry (typed in the app)',
+        channel: 'Pasted email',
+        from: 'Pasted into SubNest',
         receivedAt: new Date().toISOString(),
-        subject: firstLine || 'Test inquiry',
+        subject: firstLine || 'Inquiry',
         body: text.trim(),
         custom: true,
       };
@@ -209,6 +214,8 @@ export function LeasingProvider({ children }: { children: ReactNode }) {
 
   const value: LeasingContextValue = {
     today,
+    suites: avail.suites,
+    buildings: avail.buildings,
     views,
     selectedId,
     select: setSelectedId,

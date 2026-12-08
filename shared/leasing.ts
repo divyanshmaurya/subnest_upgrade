@@ -84,7 +84,9 @@ export function matchSuites(req: Requirement, suites: Suite[], buildings: Buildi
     const budget: Check =
       req.budgetPsf == null
         ? { ok: null, text: 'Budget not stated' }
-        : suite.askingRent <= req.budgetPsf + 1e-9
+        : suite.askingRent == null
+          ? { ok: null, text: 'Asking rent upon request' }
+          : suite.askingRent <= req.budgetPsf + 1e-9
           ? { ok: true, text: `Asking ${fmtPsf(suite.askingRent)}/SF is within budget of ${fmtPsf(req.budgetPsf)}/SF` }
           : { ok: false, text: `Asking ${fmtPsf(suite.askingRent)}/SF is over budget of ${fmtPsf(req.budgetPsf)}/SF` };
     const availability: Check =
@@ -210,7 +212,7 @@ export function formatSlot(slot: TourSlot, locale: string): string {
 
 export function describeSuite(m: SuiteMatch): string {
   const s = m.suite;
-  return `Suite ${s.suite}, ${m.building.name} (${m.building.address}), floor ${s.floor}: ${fmtSf(s.sf)} at ${fmtPsf(s.askingRent)}/SF, available ${fmtDate(s.availableDate)}`;
+  return `Suite ${s.suite}, ${m.building.name} (${m.building.address}), floor ${s.floor}: ${fmtSf(s.sf)} at ${s.askingRent == null ? 'a rent upon request' : `${fmtPsf(s.askingRent)}/SF`}, available ${fmtDate(s.availableDate)}`;
 }
 
 export function missingInfo(ex: InquiryExtraction): string[] {

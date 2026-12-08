@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { buildSyntheticDeal } from '../shared/synthetic.js';
 import { computeDealMetrics, rentRollTotals } from '../shared/deal.js';
 import { quoteAppearsIn } from '../shared/grounding.js';
-import { SYNTHETIC_DEALS, SYNTHETIC_SPECS, findSyntheticMemo } from '../src/data/syntheticDeals.js';
-import { SAMPLE_PIPELINE } from '../src/data/pipeline.js';
-import { SAMPLE_MEMO_TEXT } from '../src/data/sampleMemo.js';
+import { SYNTHETIC_DEALS, SYNTHETIC_SPECS, findSyntheticMemo } from './fixtures/syntheticDeals.js';
+import { SAMPLE_PIPELINE } from './fixtures/pipeline.js';
+import { SAMPLE_MEMO_TEXT } from './fixtures/sampleMemo.js';
 import { slug } from '../shared/pipeline.js';
 
 const FIN = { ltv: 0.6, rate: 0.0625, amortYears: 30 };

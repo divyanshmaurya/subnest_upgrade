@@ -1,42 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { MARKET_CONFIGS, MARKET_IDS, SAMPLE_FX_TO_USD } from '../../shared/marketConfig';
 import { SIGNAL_DEFS, type SignalKey } from '../../shared/marketSignals';
 import { cx } from '../components/ui';
 import { useEngineStatus } from './engine';
-import { useMarket } from './MarketState';
-
-export function MarketSwitcher() {
-  const m = useMarket();
-  return (
-    <div className="inline-flex rounded-lg bg-white p-0.5 ring-1 ring-slate-200" role="radiogroup" aria-label="Market">
-      {MARKET_IDS.map((id) => (
-        <button
-          key={id}
-          type="button"
-          role="radio"
-          aria-checked={m.marketId === id}
-          onClick={() => m.marketId !== id && m.setMarketId(id)}
-          className={cx('rounded-md px-3 py-1.5 text-[12.5px] font-semibold', m.marketId === id ? 'bg-ink-800 text-white' : 'text-slate-600 hover:bg-slate-100')}
-        >
-          {MARKET_CONFIGS[id].market.name}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-export function UnitToggle() {
-  const m = useMarket();
-  const local = MARKET_CONFIGS[m.marketId].market;
-  if (local.currency === 'USD' && local.areaUnit === 'sf') return null;
-  return (
-    <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-white px-2.5 py-1.5 text-[12.5px] font-semibold text-slate-700 ring-1 ring-slate-200" title={`Sample rate: 1 ${local.currency} = ${SAMPLE_FX_TO_USD[local.currency]} USD; 1 sq m = 10.7639 SF`}>
-      <input type="checkbox" checked={m.normalize} onChange={(e) => m.setNormalize(e.target.checked)} className="accent-ink-700" />
-      Show in USD and SF
-      <span className="font-normal text-slate-500">(sample FX {SAMPLE_FX_TO_USD[local.currency]})</span>
-    </label>
-  );
-}
 
 const SIGNAL_TONE: Record<SignalKey, string> = {
   below_comps: 'bg-ink-50 text-ink-800 ring-ink-200',

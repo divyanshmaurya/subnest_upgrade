@@ -14,9 +14,9 @@ import {
 import { heuristicExtract, templateReply } from '../shared/leasingFallback.js';
 import { quoteAppearsIn } from '../shared/grounding.js';
 import type { InquiryExtraction } from '../shared/types.js';
-import { BUILDINGS, SUITES } from '../src/data/portfolio.js';
-import { SAMPLE_INQUIRIES } from '../src/data/inquiries.js';
-import { SAMPLE_INQUIRY_EXTRACTIONS as EX } from '../src/data/inquiryExtractions.js';
+import { BUILDINGS, SUITES } from './fixtures/portfolio.js';
+import { SAMPLE_INQUIRIES } from './fixtures/inquiries.js';
+import { SAMPLE_INQUIRY_EXTRACTIONS as EX } from './fixtures/inquiryExtractions.js';
 
 const TODAY = '2026-12-07';
 const analyze = (id: string) => {

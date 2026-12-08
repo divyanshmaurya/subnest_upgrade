@@ -1,8 +1,7 @@
 // Bundled and scripted results used when live AI is off or failing.
-// - extractMemo: the pre-computed extraction of the sample memo
+// - extractMemo: none. Reading a memo needs the AI service
 // - draftMemo: a template memo built only from the computed metrics
-// - extractInquiry: the pre-computed extraction of each sample inquiry; a basic offline
-//   parser (clearly labeled) for anything else
+// - extractInquiry: a basic offline parser, clearly labeled
 // - draftReply: a template reply built from the matched suites and tour times
 // - ask: scripted answers for the suggested questions, run through the same tools
 // Anything without a fallback returns null and the UI says live AI is needed.
@@ -11,11 +10,6 @@ import type { AITask, TaskInput, TaskOutput } from '../../shared/aiContract';
 import { templateMemo } from '../../shared/memo';
 import { heuristicExtract, templateReply } from '../../shared/leasingFallback';
 import { scriptedAnswer, unscriptedAnswer } from '../../shared/askScript';
-import { looksLikeSampleMemo } from '../data/sampleMemo';
-import { SAMPLE_EXTRACTION } from '../data/sampleExtraction';
-import { findSyntheticMemo } from '../data/syntheticDeals';
-import { SAMPLE_INQUIRY_EXTRACTIONS } from '../data/inquiryExtractions';
-import { SAMPLE_INQUIRIES } from '../data/inquiries';
 import { chatFallback } from './chatFallback';
 import { bundledParse, parseMarketQueryRules } from '../../shared/marketParse';
 
@@ -27,20 +21,10 @@ export interface Fallback<T> {
 
 type Handler<K extends AITask> = (input: TaskInput<K>) => Fallback<TaskOutput<K>> | null;
 
-const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 const handlers: { [K in AITask]?: Handler<K> } = {
-  extractMemo: (input) => {
-    if (looksLikeSampleMemo(input.text)) return { data: clone(SAMPLE_EXTRACTION) };
-    const syn = findSyntheticMemo(input.text);
-    return syn ? { data: clone(syn.extraction), note: `prepared result for the synthetic ${syn.spec.name} memo` } : null;
-  },
   draftMemo: (input) => ({ data: { memo: templateMemo(input) }, note: 'template draft from the computed metrics' }),
   extractInquiry: (input) => {
-    const sample = SAMPLE_INQUIRIES.find((q) => q.id === input.id);
-    if (sample && input.text.includes(sample.body.slice(0, 60)) && SAMPLE_INQUIRY_EXTRACTIONS[sample.id]) {
-      return { data: clone(SAMPLE_INQUIRY_EXTRACTIONS[sample.id]) };
-    }
     return { data: heuristicExtract(input.text), note: 'offline rule-based parser, not AI. Check every value' };
   },
   draftReply: (input) => ({ data: templateReply(input), note: 'template reply from the matched suites' }),

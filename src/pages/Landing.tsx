@@ -1,11 +1,14 @@
-import { NYC_SAMPLE_FUNNEL } from '../../shared/marketConfig';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Wordmark } from '../components/Header';
-import { SAFEGUARDS } from '../components/HowItWorks';
 import { cx } from '../components/ui';
+import { fmtDate } from '../../shared/format';
+import type { Manifest } from '../../shared/records/types';
+import { HeroSearch } from './HeroSearch';
+import { RECORDS_URL } from '../records/RecordsState';
 
-// The product site. Every claim on this page describes something the app does today; the
-// roadmap is labelled as such. No customer logos, testimonials or usage numbers.
+// The product site, for a New York owner-operator. Every claim describes something the app does
+// today. No stock photos, logos, testimonials, customer counts or market statistics: the visuals
+// are the product itself, starting with a working search of the public records.
 
 const SALES_EMAIL = (import.meta.env.VITE_SALES_EMAIL as string | undefined)?.trim() || '';
 const demoMail = SALES_EMAIL ? `mailto:${SALES_EMAIL}?subject=${encodeURIComponent('SubNest walkthrough')}` : '';
@@ -29,90 +32,97 @@ const Arrow = () => (
   </svg>
 );
 
-/** A quiet line drawing of a city block, for the hero. */
-function Skyline({ className }: { className?: string }) {
-  const s = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.2 } as const;
-  const windows = (x: number, y: number, cols: number, rows: number, dx = 14, dy = 16) =>
-    Array.from({ length: cols * rows }, (_, i) => <rect key={`${x}-${i}`} x={x + (i % cols) * dx} y={y + Math.floor(i / cols) * dy} width="6" height="8" {...s} />);
+/** The job, in the order a firm does it. Each step names the screen that does it. */
+const JOB = [
+  {
+    step: 'Find',
+    screen: 'Market · Targets and Buildings',
+    body: 'Every Manhattan building of 20,000 gross SF or more, with its recorded deeds and mortgages, reported occupancy, securitized loans, liens, facade and job filings. Targets ranks the ones inside your buy box by signals you can read point by point: a loan coming due, low occupancy, a mortgage that changed hands, unused floor area.',
+  },
+  {
+    step: 'Screen',
+    screen: 'Conversions and Quick underwrite',
+    body: 'The office-to-residential screen applies the City of Yes eligibility rules and a physical fit score, and shows which buildings have already filed. A quick underwrite runs in-place and value-add cases from the price you enter and the NOI and occupancy on record.',
+  },
+  {
+    step: 'Underwrite',
+    screen: 'Deal Desk',
+    body: 'Start from the public record or upload the offering memo. Every figure keeps its source: the quote from the memo, or the record it came from. Cash flow, returns and debt sizing are computed in tested code, and anything that does not reconcile is flagged.',
+  },
+  {
+    step: 'Finance',
+    screen: 'Debt and quote comparison',
+    body: 'Securitized loans with their maturity, coverage and the refinance gap at today’s published rates. Compare two to five lender quotes side by side: proceeds the sizing tests allow, debt service, coverage, all-in cost and cash out.',
+  },
+  {
+    step: 'Operate',
+    screen: 'Portfolio, Leasing and partner reports',
+    body: 'Add the buildings you own from the public record and paste their rent rolls. Lease expirations, a debt maturity ladder, availabilities for brokers, inquiry matching, and a quarterly partner report with a distribution waterfall.',
+  },
+];
+
+const SOURCE_TEXT: Record<string, string> = {
+  pluto: 'Buildings and lots (MapPLUTO), NYC Department of City Planning',
+  acris: 'Recorded deeds and mortgages (ACRIS), NYC Department of Finance',
+  benchmarking: 'Energy and occupancy reports (Local Law 84)',
+  housing: 'Housing Database, NYC Department of City Planning',
+  filings: 'Job filings, NYC Department of Buildings',
+  rates: 'SOFR (New York Fed) and Treasury par yields (U.S. Treasury)',
+  sec: 'Securitized loan reports (SEC EDGAR)',
+  liens: 'Tax lien sale lists, NYC Department of Finance',
+  charges: 'Property charges, NYC Department of Finance',
+  facades: 'Facade inspections (FISP), NYC Department of Buildings',
+  violations: 'Building violations, NYC Department of Buildings',
+  storefronts: 'Storefront registry, NYC Department of Finance',
+  sales: 'Rolling and annual sales, NYC Department of Finance',
+};
+
+function DataSources() {
+  const [m, setM] = useState<Manifest | null>(null);
+  useEffect(() => {
+    let live = true;
+    const get = (u: string) => fetch(u).then((r) => (r.ok ? (r.json() as Promise<Manifest>) : null)).catch(() => null);
+    void Promise.all([get('/data/records/manifest.json'), RECORDS_URL ? get(`${RECORDS_URL}/records/manifest.json`) : Promise.resolve(null)]).then(([b, a]) => {
+      if (live) setM(a && (!b || a.generatedAt >= b.generatedAt) ? a : b);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const sources = (m?.sources ?? []).filter((s) => s.id in SOURCE_TEXT);
   return (
-    <svg viewBox="0 0 640 260" className={className} aria-hidden="true">
-      <path d="M0 259.5h640" {...s} />
-      <path d="M20 259V150h70v109" {...s} />
-      {windows(32, 164, 4, 5)}
-      <path d="M100 259V70h90v189M118 70V50h54v20M145 50V28" {...s} />
-      {windows(112, 86, 5, 10, 15, 17)}
-      <path d="M200 259V120l45-30 45 30v139" {...s} />
-      {windows(214, 134, 5, 7)}
-      <path d="M300 259V40h64v219M300 40l32-24 32 24" {...s} />
-      {windows(310, 58, 4, 12, 13, 16)}
-      <path d="M374 259V140h110v119" {...s} />
-      {windows(386, 154, 7, 6)}
-      <path d="M494 259V96h56v163M494 96h56M506 96V82h32v14" {...s} />
-      {windows(504, 110, 3, 9)}
-      <path d="M560 259V170h64v89" {...s} />
-      {windows(570, 182, 4, 4)}
-    </svg>
+    <ul className="mt-10 divide-y divide-slate-200 rounded-2xl bg-white ring-1 ring-slate-200">
+      {sources.length === 0 && <li className="px-5 py-4 text-[14px] text-slate-500">Loading the source list…</li>}
+      {sources.map((s) => (
+        <li key={s.id} className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <a href={s.url} target="_blank" rel="noreferrer" className="text-[14.5px] font-semibold text-slate-900 hover:underline">
+            {SOURCE_TEXT[s.id]}
+          </a>
+          <span className="text-[12.5px] text-slate-500 tnum">
+            {s.state === 'loaded' || (s.rows > 0 && s.file)
+              ? `${s.rows.toLocaleString('en-US')} rows · ${s.publisherUpdated ? `published ${fmtDate(s.publisherUpdated)}` : s.period ?? ''} · checked ${fmtDate(s.lastCheck)}`
+              : 'Not loaded yet'}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-const MODULES = [
-  {
-    name: 'Deal Desk',
-    who: 'Acquisitions',
-    body: 'Drop in an offering memo PDF. SubNest extracts the deal terms and rent roll with source quotes, rebuilds cap rate, WALT and rollover in code, and flags anything that does not reconcile.',
-    points: ['Lease-by-lease cash flow, levered and unlevered IRR', 'Debt sizing on LTV, DSCR and debt yield', 'Stacking plan and Excel export'],
-  },
-  {
-    name: 'Pipeline',
-    who: 'Principals and IC',
-    body: 'Every opportunity from screening to close, with computed cap rate and price per SF, modeled IRR from Deal Desk and the memo’s approval status.',
-    points: ['Board and table views', 'Stage changes recorded', 'Open-pipeline and weighted-cap rollups'],
-  },
-  {
-    name: 'Leasing',
-    who: 'Leasing and brokers',
-    body: 'Inquiries in other languages are read, scored and matched to vacant suites by code. Replies are drafted in the inquirer’s language and wait for a person to approve.',
-    points: ['Lead score with its formula', 'Suite matching on size, budget and timing', 'Tour slots and routing'],
-  },
-  {
-    name: 'Assistant',
-    who: 'Anyone at the firm',
-    body: 'Plain-English questions, typed or spoken, about the deal, the rent roll, the pipeline or the leasing inbox. Answers come from the same calculators, with sources, and every number is checked against the tool results.',
-    points: ['“What is the 5-year levered IRR at a 7% exit?”', 'Cites rent roll rows and formulas', 'Says so when the data has no answer'],
-  },
-];
-
-const GOVERNANCE = [
-  { title: 'Audit trail', body: 'Extractions, edits, memo drafts, approvals, stage changes and exports, each with who and when. Exportable to CSV.' },
-  { title: 'Investment committee sign-off', body: 'Analysts submit the memo; principals approve or send it back with a comment. Editing an approved memo resets it to draft.' },
-  { title: 'Grounded numbers', body: 'Every number in an AI-written memo or answer is checked against the computed inputs, and anything that does not match is flagged.' },
-  { title: 'Keys stay on the server', body: 'Model calls go through a server function. No API key ever reaches the browser, and the memo writer sees the computed metrics, never the raw document.' },
-];
-
-const STEPS = [
-  { n: '01', t: 'Upload the memo', b: 'PDF or pasted text. The text layer is read in the browser.' },
-  { n: '02', t: 'Review the flags', b: 'Stated vs computed, side by side. Fix a value and everything recomputes.' },
-  { n: '03', t: 'Model the deal', b: 'Hold, exit cap, renewal odds and debt. See the IRR grid and the max price.' },
-  { n: '04', t: 'Send to IC', b: 'A one-page memo with every figure traced, ready for sign-off.' },
-];
-
 export default function Landing() {
   useEffect(() => {
-    document.title = 'SubNest — Underwriting and leasing software for commercial real estate';
+    document.title = 'SubNest — New York buildings, from the public record';
   }, []);
   return (
     <div className="min-h-dvh bg-slate-50 text-slate-900">
-      {/* ------------------------------------------------------------ nav */}
       <header className="absolute inset-x-0 top-0 z-20">
         <div className="mx-auto flex h-18 max-w-[1200px] items-center justify-between gap-4 px-5 sm:px-8">
-          <a href="/" aria-label="SubNest home">
+          <a href="/" aria-label="SubNest home" className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass-300">
             <Wordmark tone="onDark" />
           </a>
           <nav aria-label="Site" className="hidden items-center gap-7 text-[14px] font-semibold text-ink-100 md:flex">
-            <a href="#sourcing" className="hover:text-white">Sourcing</a>
-            <a href="#product" className="hover:text-white">Product</a>
-            <a href="#method" className="hover:text-white">Method</a>
-            <a href="#governance" className="hover:text-white">Governance</a>
+            <a href="#job" className="hover:text-white">How it works</a>
+            <a href="#data" className="hover:text-white">The data</a>
           </nav>
           <div className="flex items-center gap-2">
             <a href="/app" className="hidden px-3 text-[13.5px] font-semibold text-ink-100 hover:text-white sm:inline">
@@ -125,195 +135,83 @@ export default function Landing() {
         </div>
       </header>
 
-      {/* ----------------------------------------------------------- hero */}
-      <section className="relative overflow-hidden bg-ink-950 pt-32 pb-0 text-white sm:pt-40">
+      <section className="relative bg-ink-950 pt-32 pb-20 text-white sm:pt-40 sm:pb-24">
         <div className="pointer-events-none absolute inset-0 opacity-[0.35] [background-image:linear-gradient(rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px)] [background-size:56px_56px]" />
-        <Skyline className="pointer-events-none absolute right-[-40px] bottom-[150px] hidden w-[620px] text-ink-700 lg:block" />
         <div className="relative mx-auto max-w-[1200px] px-5 sm:px-8">
-          <div className="max-w-[720px] animate-fade-up">
-            <p className="text-[12px] font-bold tracking-[0.16em] text-brass-300 uppercase">Underwriting and leasing for commercial real estate</p>
-            <h1 className="mt-5 font-serif text-[44px] leading-[1.02] font-medium tracking-[-0.025em] sm:text-[64px]">
-              From offering memo to IC memo, <span className="text-brass-300 italic">every number traced.</span>
+          <div className="max-w-[760px]">
+            <p className="text-[12px] font-bold tracking-[0.16em] text-brass-300 uppercase">For owner-operators in New York</p>
+            <h1 className="mt-5 font-serif text-[40px] leading-[1.04] font-medium tracking-[-0.025em] sm:text-[60px]">
+              One database to find, underwrite, finance, lease and report on <span className="text-brass-300 italic">New York buildings.</span>
             </h1>
-            <p className="mt-6 max-w-[580px] text-[17px] leading-relaxed text-ink-100">
-              SubNest reads the memo and rent roll, rebuilds every metric in tested code with a link to its source line, and flags what does not reconcile, so your
-              team spends its time on judgment, not on retyping a rent roll.
+            <p className="mt-6 max-w-[620px] text-[17px] leading-relaxed text-ink-100">
+              Built on the city’s and the SEC’s public records, checked every hour. It replaces the spreadsheet of targets, the folder of offering memos and the rent-roll workbook with one workspace your team shares.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Cta href="/app?signup">
-                Create your workspace <Arrow />
-              </Cta>
-              {demoMail && (
-                <Cta href={demoMail} variant="ghostDark">
-                  Book a walkthrough
-                </Cta>
-              )}
-            </div>
-            <p className="mt-4 text-[12.5px] text-ink-300">Sign up with email or Google. Invite your team once you’re in.</p>
           </div>
-
-          {/* Product frame */}
-          <div className="relative mt-14 animate-fade-up sm:mt-16" style={{ animationDelay: '120ms' }}>
-            <div className="overflow-hidden rounded-t-xl bg-white shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.5)] ring-1 ring-white/10">
-              <div className="flex h-9 items-center gap-1.5 border-b border-slate-200 bg-slate-100 px-4">
-                <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
-                <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
-                <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
-                <span className="ml-3 truncate text-[11.5px] text-slate-500">SubNest · Deal Desk · The Calloway Building (sample)</span>
-              </div>
-              <img
-                src="/product/returns.jpg"
-                alt="SubNest Deal Desk showing the returns model for a fictional office building: IRR and equity multiple tiles, the assumptions and a sensitivity grid."
-                className="block w-full"
-                width={1440}
-                height={860}
-              />
-            </div>
+          <div className="mt-9">
+            <HeroSearch />
+            <p className="mt-3 text-[12.5px] text-ink-300">Try it: no sign-in. Manhattan buildings of 20,000 gross SF or more.</p>
+          </div>
+          <div className="mt-9 flex flex-wrap gap-3">
+            <Cta href="/app?signup">
+              Create your workspace <Arrow />
+            </Cta>
+            {demoMail && (
+              <Cta href={demoMail} variant="ghostDark">
+                Book a walkthrough
+              </Cta>
+            )}
           </div>
         </div>
       </section>
 
-      {/* ------------------------------------------------------- facts */}
-      <section className="border-b border-slate-200 bg-white">
-        <dl className="mx-auto grid max-w-[1200px] grid-cols-2 divide-slate-200 px-5 sm:px-8 lg:grid-cols-4 lg:divide-x">
-          {[
-            ['13 fields', 'extracted from each memo, each with its source quote'],
-            ['Lease by lease', 'cash flow from the rent roll, renewals and downtime'],
-            ['0 numbers', 'computed by the AI. The model reads; code calculates'],
-            ['1 click', 'to a five-sheet Excel underwriting workbook'],
-          ].map(([k, v]) => (
-            <div key={k} className="px-1 py-7 lg:px-7 lg:first:pl-0">
-              <dt className="font-serif text-[26px] leading-none font-medium text-ink-800">{k}</dt>
-              <dd className="mt-2 text-[13.5px] leading-snug text-slate-600">{v}</dd>
-            </div>
-          ))}
-        </dl>
+      <section id="job" className="scroll-mt-10 py-20 sm:py-24">
+        <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
+          <SectionHead eyebrow="How it works" title="The job, in order" body="Each step is a screen in the workspace, and each number on it shows where it came from." />
+          <ol className="mt-12 space-y-4">
+            {JOB.map((j, i) => (
+              <li key={j.step} className="grid gap-4 rounded-2xl bg-white p-6 ring-1 ring-slate-200 sm:grid-cols-[180px_1fr] sm:p-7">
+                <div>
+                  <span className="font-serif text-[30px] leading-none font-medium text-brass-600 tnum">{String(i + 1).padStart(2, '0')}</span>
+                  <h3 className="mt-2 font-serif text-[24px] font-medium tracking-[-0.01em]">{j.step}</h3>
+                  <p className="mt-1 text-[11px] font-bold tracking-[0.1em] text-slate-500 uppercase">{j.screen}</p>
+                </div>
+                <p className="text-[15px] leading-relaxed text-slate-700">{j.body}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
 
-      {/* ------------------------------------------------------- market */}
-      <section id="sourcing" className="scroll-mt-10 py-20 sm:py-24">
+      <section className="bg-ink-900 py-20 text-white sm:py-24">
         <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
           <SectionHead
-            eyebrow="Deal sourcing"
-            title="From every listing to a shortlist"
-            body="Every property for sale in the market in one database, scored against your buy box each morning. Comps, signals and fit scores are computed by code from the rows, and every one shows its formula."
+            dark
+            eyebrow="The method"
+            title="Numbers you can defend in committee"
+            body="The AI reads documents and turns plain English into filters. Every number is computed by code, every AI-written sentence is checked against those numbers, and every edit, approval and export lands in an audit trail."
           />
-          <ol className="mt-12 grid gap-px overflow-hidden rounded-2xl bg-slate-200 ring-1 ring-slate-200 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              [NYC_SAMPLE_FUNNEL.active.toLocaleString('en-US'), 'listings in the database', 'Broker feeds and public records, deduplicated and validated, with an ingest report.'],
-              [NYC_SAMPLE_FUNNEL.inBuyBox.toLocaleString('en-US'), 'inside your buy box', 'Asset class, area and deal size, edited in one panel and saved with an audit entry.'],
-              [String(NYC_SAMPLE_FUNNEL.topMatches), 'top matches today', 'Ranked by a 0–100 fit score: mandate, pricing against comps, and eight signals.'],
-              ['1 click', 'to a screening memo', 'Quick underwrite with the debt sizing and returns code, then into the pipeline.'],
-            ].map(([n, k, v]) => (
-              <li key={k} className="bg-white p-6 sm:p-7">
-                <div className="font-serif text-[40px] leading-none font-medium text-ink-800 tnum">{n}</div>
-                <div className="mt-2 text-[14px] font-bold text-slate-900">{k}</div>
-                <p className="mt-2 text-[13.5px] leading-relaxed text-slate-600">{v}</p>
-              </li>
-            ))}
-          </ol>
-          <div className="mt-8 grid gap-6 md:grid-cols-3">
-            {[
-              ['Why each one is interesting', 'Priced below comps, repeated price cuts, a loan maturing within a year, low occupancy, below-market rents, unused air rights, a motivated seller. Each signal lists its threshold and the rows that fired it.'],
-              ['Ask in plain English', 'Type “retail in Brooklyn under $30M priced below comps”. The AI only turns words into a filter you can edit; the SQL is built by code and every result comes from the database.'],
-              ['One schema, any city', 'New York and London run on the same Postgres schema, ingest rules and scoring. A new market is a configuration row and a feed.'],
-            ].map(([t, b]) => (
-              <div key={t} className="border-t border-slate-300 pt-5">
-                <h3 className="text-[16px] font-bold text-slate-900">{t}</h3>
-                <p className="mt-1.5 text-[14px] leading-relaxed text-slate-600">{b}</p>
-              </div>
-            ))}
-          </div>
-          <div className="mt-10 flex flex-wrap items-center gap-4">
-            <Cta href="/app/market">
-              Explore the Market <Arrow />
-            </Cta>
-            <span className="text-[12.5px] text-slate-500">Market listings are sample data (real neighborhoods, invented buildings) until a live feed is connected.</span>
-          </div>
         </div>
       </section>
 
-      {/* ------------------------------------------------------ product */}
-      <section id="product" className="scroll-mt-10 py-20 sm:py-24">
+      <section id="data" className="scroll-mt-10 py-20 sm:py-24">
         <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
-          <SectionHead eyebrow="The product" title="One workspace for the deal team" body="Built around how acquisitions, leasing and the investment committee already work, with the analyst’s spreadsheet logic kept in code you can audit." />
-          <div className="mt-12 grid gap-4 md:grid-cols-2">
-            {MODULES.map((m) => (
-              <article key={m.name} className="flex flex-col rounded-2xl bg-white p-6 ring-1 ring-slate-200 sm:p-7">
-                <div className="flex items-baseline justify-between gap-3">
-                  <h3 className="font-serif text-[24px] font-medium tracking-[-0.01em]">{m.name}</h3>
-                  <span className="text-[11px] font-bold tracking-[0.12em] text-brass-600 uppercase">{m.who}</span>
-                </div>
-                <p className="mt-3 text-[14.5px] leading-relaxed text-slate-600">{m.body}</p>
-                <ul className="mt-5 space-y-2 border-t border-slate-100 pt-5 text-[13.5px] text-slate-700">
-                  {m.points.map((p) => (
-                    <li key={p} className="flex gap-2.5">
-                      <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rotate-45 bg-brass-500" aria-hidden="true" />
-                      {p}
-                    </li>
-                  ))}
-                </ul>
-              </article>
-            ))}
-          </div>
+          <SectionHead
+            eyebrow="Where the data comes from"
+            title="Public records, as published"
+            body="Each source keeps its publisher, its date and the date SubNest last checked it. Checked hourly. Updated when the publisher updates."
+          />
+          <DataSources />
+          <p className="mt-6 max-w-[760px] text-[14.5px] leading-relaxed text-slate-600">
+            What SubNest does not have: listings and asking rents are licensed data, so a firm adds or imports its own. They stay in that firm’s workspace.
+          </p>
         </div>
       </section>
 
-      {/* ------------------------------------------------------- method */}
-      <section id="method" className="scroll-mt-10 bg-ink-900 py-20 text-white sm:py-24">
-        <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
-          <SectionHead dark eyebrow="The method" title="Numbers you can defend in committee" body="AI is good at reading documents and bad at arithmetic. SubNest uses it only for the first." />
-          <ol className="mt-12 grid gap-px overflow-hidden rounded-2xl bg-white/10 md:grid-cols-3">
-            {SAFEGUARDS.map((s, i) => (
-              <li key={s.title} className="bg-ink-900 p-7">
-                <span className="font-serif text-[34px] leading-none font-medium text-brass-300 tnum">{i + 1}</span>
-                <h3 className="mt-4 text-[17px] font-bold">{s.title}</h3>
-                <p className="mt-2 text-[14px] leading-relaxed text-ink-200">{s.body}</p>
-              </li>
-            ))}
-          </ol>
-          <div className="mt-14 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-            {STEPS.map((s) => (
-              <div key={s.n} className="border-t border-white/15 pt-5">
-                <div className="text-[12px] font-bold tracking-[0.14em] text-brass-300 tnum">{s.n}</div>
-                <h4 className="mt-2 text-[16px] font-bold">{s.t}</h4>
-                <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-200">{s.b}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* --------------------------------------------------- governance */}
-      <section id="governance" className="scroll-mt-10 py-20 sm:py-24">
-        <div className="mx-auto grid max-w-[1200px] gap-12 px-5 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-          <div>
-            <SectionHead eyebrow="Governance" title="Built for an investment committee, not a chat window" body="Who changed what, who approved it, and which document every figure came from." />
-            <div className="mt-8 rounded-xl bg-brass-50 p-5 ring-1 ring-brass-200">
-              <div className="text-[11px] font-bold tracking-[0.12em] text-brass-700 uppercase">For pilot firms</div>
-              <p className="mt-2 text-[14px] leading-relaxed text-brass-800">
-                Single sign-on, firm-level permissions, a server-side audit store and connections to your own deal data are on the roadmap and scoped with each pilot.
-              </p>
-            </div>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {GOVERNANCE.map((g) => (
-              <div key={g.title} className="rounded-2xl bg-white p-6 ring-1 ring-slate-200">
-                <h3 className="text-[16px] font-bold">{g.title}</h3>
-                <p className="mt-2 text-[14px] leading-relaxed text-slate-600">{g.body}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ----------------------------------------------------------- CTA */}
       <section className="px-5 pb-20 sm:px-8 sm:pb-24">
-        <div className="relative mx-auto max-w-[1200px] overflow-hidden rounded-3xl bg-ink-950 px-7 py-14 text-white sm:px-14">
-          <Skyline className="pointer-events-none absolute right-0 bottom-0 hidden w-[460px] text-ink-800 md:block" />
-          <div className="relative max-w-[560px]">
-            <h2 className="font-serif text-[34px] leading-[1.1] font-medium tracking-[-0.02em] sm:text-[42px]">Underwrite your next deal in minutes.</h2>
-            <p className="mt-4 text-[16px] leading-relaxed text-ink-200">Create a workspace, upload an offering memo and get a reconciled rent roll, returns model and IC memo draft. Nothing to install; sample memos are there if you want to try it first.</p>
+        <div className="mx-auto max-w-[1200px] rounded-3xl bg-ink-950 px-7 py-14 text-white sm:px-14">
+          <div className="max-w-[600px]">
+            <h2 className="font-serif text-[32px] leading-[1.1] font-medium tracking-[-0.02em] sm:text-[40px]">Start with the buildings you already watch.</h2>
+            <p className="mt-4 text-[16px] leading-relaxed text-ink-200">Create a workspace, add your buy box, and invite your team. Nothing to install.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Cta href="/app?signup">
                 Get started <Arrow />
@@ -335,7 +233,7 @@ export default function Landing() {
             <span>Built by Divyansh Maurya</span>
           </div>
           <span className="flex flex-wrap gap-x-4 gap-y-1">
-            <span>Not investment advice.</span>
+            <span>Public records as published, with their source and date. Not investment advice.</span>
             <a href="/terms" className="hover:text-slate-700">Terms</a>
             <a href="/privacy" className="hover:text-slate-700">Privacy</a>
           </span>
@@ -347,9 +245,9 @@ export default function Landing() {
 
 function SectionHead({ eyebrow, title, body, dark }: { eyebrow: string; title: string; body: string; dark?: boolean }) {
   return (
-    <div className="max-w-[640px]">
+    <div className="max-w-[680px]">
       <p className={cx('text-[12px] font-bold tracking-[0.16em] uppercase', dark ? 'text-brass-300' : 'text-brass-600')}>{eyebrow}</p>
-      <h2 className="mt-3 font-serif text-[34px] leading-[1.08] font-medium tracking-[-0.02em] sm:text-[44px]">{title}</h2>
+      <h2 className="mt-3 font-serif text-[32px] leading-[1.08] font-medium tracking-[-0.02em] sm:text-[42px]">{title}</h2>
       <p className={cx('mt-4 text-[16px] leading-relaxed', dark ? 'text-ink-200' : 'text-slate-600')}>{body}</p>
     </div>
   );

@@ -7,10 +7,10 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { buildSamplePdf } from '../scripts/samplePdf.js';
 import { itemsToText, type PdfTextItem } from '../shared/pdfLayout.js';
 import { quoteAppearsIn } from '../shared/grounding.js';
-import { SAMPLE_MEMO_TEXT, looksLikeSampleMemo } from '../src/data/sampleMemo.js';
-import { SAMPLE_EXTRACTION } from '../src/data/sampleExtraction.js';
+import { SAMPLE_MEMO_TEXT, looksLikeSampleMemo } from './fixtures/sampleMemo.js';
+import { SAMPLE_EXTRACTION } from './fixtures/sampleExtraction.js';
 
-const FILE = fileURLToPath(new URL('../public/sample-offering-memo.pdf', import.meta.url));
+const FILE = fileURLToPath(new URL('./fixtures/sample-offering-memo.pdf', import.meta.url));
 const SAMPLE_PDF_FOOTER = 'Fictional sample document for a software prototype. Not a real offering.';
 
 async function pdfText(bytes: Uint8Array): Promise<{ text: string; pages: number }> {

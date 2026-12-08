@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { handleAIRequest, type AIRequest } from '../server/core.js';
 import { RateLimiter, isSameOrigin } from '../server/guards.js';
 import { MAX_INPUT_CHARS } from '../shared/aiContract.js';
-import { SAMPLE_MEMO_TEXT } from '../src/data/sampleMemo.js';
+import { SAMPLE_MEMO_TEXT } from './fixtures/sampleMemo.js';
 
 const ENV = { GEMINI_API_KEY: 'test-key' };
 const HEADERS = { host: 'subnest.ai', origin: 'https://subnest.ai' };

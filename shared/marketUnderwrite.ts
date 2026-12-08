@@ -305,3 +305,21 @@ export function underwriteSummary(u: QuickUnderwrite): string {
   if (!u.inPlace) return 'Development site: sizing note only';
   return `Levered IRR ${p(u.inPlace.leveredIrr)} in place${u.valueAdd ? `, ${p(u.valueAdd.leveredIrr)} value-add` : ''}`;
 }
+
+/**
+ * Quick underwrite of a building from the public record: the user enters the price; NOI and
+ * occupancy come from a securitized loan's latest report when there is one, or from the user.
+ * Same cases and math as the listing version; no comps' cap rate, so the exit cap starts at the going-in cap.
+ */
+export function quickUnderwriteBuilding(i: { id: string; price: number; noi: number | null; occupancy: number | null; grossSf: number | null }, a: UnderwriteAssumptions = DEFAULT_UNDERWRITE): QuickUnderwrite {
+  const x = {
+    fact: {
+      id: i.id,
+      capRate: i.noi != null && i.price > 0 ? i.noi / i.price : null,
+      pricePerArea: i.grossSf ? i.price / i.grossSf : 0,
+      listing: { askingPrice: i.price, noiInPlace: i.noi, occupancy: i.occupancy, inPlaceRent: null, marketRent: null },
+    },
+    comps: null,
+  } as unknown as ListingAnalysis;
+  return quickUnderwrite(x, a);
+}

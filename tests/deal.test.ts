@@ -15,8 +15,8 @@ import {
   walt,
 } from '../shared/deal.js';
 import type { MemoExtraction, RentRollRow } from '../shared/types.js';
-import { SAMPLE_EXTRACTION } from '../src/data/sampleExtraction.js';
-import { SAMPLE_MEMO_TEXT } from '../src/data/sampleMemo.js';
+import { SAMPLE_EXTRACTION } from './fixtures/sampleExtraction.js';
+import { SAMPLE_MEMO_TEXT } from './fixtures/sampleMemo.js';
 
 function row(p: Partial<RentRollRow> & { id: string }): RentRollRow {
   return {

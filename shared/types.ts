@@ -92,8 +92,8 @@ export interface Suite {
   suite: string;
   floor: number;
   sf: number;
-  /** Asking rent, $ per SF per year */
-  askingRent: number;
+  /** Asking rent, $ per SF per year. Null = upon request. */
+  askingRent: number | null;
   /** ISO date the suite can be occupied */
   availableDate: string;
   features?: string;

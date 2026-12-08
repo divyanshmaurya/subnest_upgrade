@@ -3,7 +3,6 @@ import { useDeal } from '../state/DealState';
 import { Button, Card, Note, ResultNote } from '../components/ui';
 import { MAX_INPUT_CHARS } from '../../shared/aiContract';
 import { PdfButton } from './PdfButton';
-import { SYNTHETIC_DEALS } from '../data/syntheticDeals';
 
 export function SourcePanel() {
   const d = useDeal();
@@ -26,29 +25,6 @@ export function SourcePanel() {
         >
           {showText ? 'Hide text' : hasText ? 'Show document text' : 'Paste text'}
         </Button>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[12.5px]">
-        <span className="text-slate-500">No memo handy? Try a fictional sample:</span>
-        <button
-          type="button"
-          disabled={working}
-          onClick={() => void d.loadSample()}
-          className="rounded-full px-2.5 py-0.5 font-semibold text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50 disabled:opacity-50"
-        >
-          The Calloway Building
-        </button>
-        {SYNTHETIC_DEALS.map((syn) => (
-          <button
-            key={syn.spec.id}
-            type="button"
-            disabled={working}
-            onClick={() => void d.runExtraction(syn.text, syn.title)}
-            className="rounded-full px-2.5 py-0.5 font-semibold text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50 disabled:opacity-50"
-          >
-            {syn.spec.name}
-          </button>
-        ))}
       </div>
 
       {(showText || !d.extraction) && (

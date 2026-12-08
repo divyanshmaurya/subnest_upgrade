@@ -6,8 +6,8 @@ import { MAX_AUDIO_CHARS } from '../shared/aiContract.js';
 import { runAskTool, type AskData } from '../shared/askTools.js';
 import { chatFallback } from '../src/lib/chatFallback.js';
 import { downsample, toSpeech } from '../src/lib/voice.js';
-import { BUILDINGS, SUITES } from '../src/data/portfolio.js';
-import { SAMPLE_PIPELINE } from '../src/data/pipeline.js';
+import { BUILDINGS, SUITES } from './fixtures/portfolio.js';
+import { SAMPLE_PIPELINE } from './fixtures/pipeline.js';
 
 const ENV = { GEMINI_API_KEY: 'test-key', GEMINI_TTS_MODEL: 'tts-model' };
 const post = (body: unknown): AIRequest => ({ method: 'POST', headers: { host: 'subnest.ai', origin: 'https://subnest.ai' }, body, ip: '1.2.3.4' });

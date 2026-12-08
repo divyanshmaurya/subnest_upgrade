@@ -7,11 +7,11 @@ import { findSuggested, scriptedAnswer, SUGGESTED_QUESTIONS } from '../shared/as
 import { financing } from '../shared/deal.js';
 import { quoteAppearsIn } from '../shared/grounding.js';
 import { MAX_INPUT_CHARS } from '../shared/aiContract.js';
-import { SAMPLE_EXTRACTION } from '../src/data/sampleExtraction.js';
-import { SAMPLE_MEMO_TEXT } from '../src/data/sampleMemo.js';
-import { BUILDINGS, SUITES } from '../src/data/portfolio.js';
-import { SAMPLE_INQUIRIES } from '../src/data/inquiries.js';
-import { SAMPLE_INQUIRY_EXTRACTIONS } from '../src/data/inquiryExtractions.js';
+import { SAMPLE_EXTRACTION } from './fixtures/sampleExtraction.js';
+import { SAMPLE_MEMO_TEXT } from './fixtures/sampleMemo.js';
+import { BUILDINGS, SUITES } from './fixtures/portfolio.js';
+import { SAMPLE_INQUIRIES } from './fixtures/inquiries.js';
+import { SAMPLE_INQUIRY_EXTRACTIONS } from './fixtures/inquiryExtractions.js';
 
 const TODAY = '2026-12-07';
 

@@ -4,8 +4,8 @@ import { buildXlsx, colName, safeSheetName } from '../shared/xlsx.js';
 import { dealWorkbook, workbookFileName } from '../shared/dealWorkbook.js';
 import { computeDealMetrics, reviewFlags } from '../shared/deal.js';
 import { analyzeReturns, DEFAULT_RETURNS } from '../shared/returns.js';
-import { SAMPLE_EXTRACTION } from '../src/data/sampleExtraction.js';
-import { SAMPLE_MEMO_TEXT } from '../src/data/sampleMemo.js';
+import { SAMPLE_EXTRACTION } from './fixtures/sampleExtraction.js';
+import { SAMPLE_MEMO_TEXT } from './fixtures/sampleMemo.js';
 
 const FIN = { ltv: 0.6, rate: 0.0625, amortYears: 30 };
 

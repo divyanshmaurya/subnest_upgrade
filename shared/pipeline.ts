@@ -12,6 +12,11 @@ export type PipelineStage = (typeof PIPELINE_STAGES)[number];
 /** Stages that still count toward the open pipeline. */
 export const OPEN_STAGES: PipelineStage[] = ['Screening', 'Underwriting', 'IC review', 'LOI'];
 
+export const DEAL_KINDS = ['Acquisition', 'Loan purchase', 'Conversion', 'Refinance'] as const;
+export type DealKind = (typeof DEAL_KINDS)[number];
+
+export const dealKind = (d: { kind?: DealKind }): DealKind => d.kind ?? 'Acquisition';
+
 export interface PipelineDeal {
   id: string;
   name: string;
@@ -31,7 +36,19 @@ export interface PipelineDeal {
   /** An offering memo is on file, so the deal can be opened in Deal Desk. */
   hasMemo?: boolean;
   /** Deals saved from Deal Desk carry the memo's name so they can be matched again. */
-  source: 'deal-desk' | 'sample' | 'market';
+  source: 'deal-desk' | 'sample' | 'market' | 'public-record';
+  /** Acquisition, Loan purchase, Conversion or Refinance. Older deals read as Acquisition. */
+  kind?: DealKind;
+  /** The building's parcel id (NYC BBL) when the deal is on a building in the public record. */
+  bbl?: string;
+  /** Gross SF (city record), kept apart from rsf. */
+  grossSf?: number | null;
+  /** A listing the firm added or imported (workspace data): asking price, date and link. */
+  listing?: { askingPrice: number | null; listedOn: string | null; sourceUrl: string | null };
+  /** The lender quote chosen in the quote comparison. */
+  chosenQuote?: { lender: string; amount: number; rateLabel: string; allInRate: number | null; chosenAt: string };
+  /** Outcome note shown in "Seen before". */
+  outcome?: string;
   updatedAt: string;
   note?: string;
   /** Deals added from the Market explorer link back to their listing. */
@@ -134,4 +151,12 @@ export function upsertDeal(deals: PipelineDeal[], next: PipelineDeal): PipelineD
   const out = deals.slice();
   out[i] = { ...next, stage: deals[i].stage, note: deals[i].note, assetType: deals[i].assetType, submarket: deals[i].submarket ?? next.submarket };
   return out;
+}
+
+/** Deal memory: has the workspace seen this building before, at any stage (Passed included)? */
+export function seenBefore(deals: PipelineDeal[], key: { bbl?: string | null; address?: string | null }, normalize: (s: string) => string = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()): PipelineDeal[] {
+  const addr = key.address ? normalize(key.address) : null;
+  return deals
+    .filter((d) => (key.bbl && d.bbl === key.bbl) || (addr && addr.length > 4 && normalize(d.name).includes(addr)))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }

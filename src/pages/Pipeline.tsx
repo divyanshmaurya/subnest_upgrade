@@ -1,14 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useWorkspace, type ApprovalStatus, type WorkspaceUser } from '../state/Workspace';
 import { OPEN_STAGES, PIPELINE_STAGES, pipelineTotals, stageSummary, withMetrics, type DealRow, type PipelineStage } from '../../shared/pipeline';
+import { dealKind } from '../../shared/pipeline';
 import { fmtDate, fmtMoney, fmtMoneyShort, fmtPct, fmtPsf, fmtSf } from '../../shared/format';
 import { Badge, Button, Card, PageHeader, StatusIcon, cx } from '../components/ui';
 import { Num } from '../components/Provenance';
-import { FitBadge, SignalChip } from '../market/bits';
-import { useMarket } from '../market/MarketState';
-import { SIGNAL_KEYS, type SignalKey } from '../../shared/marketSignals';
 
-const isSignalKey = (k: string): k is SignalKey => (SIGNAL_KEYS as readonly string[]).includes(k);
 
 const APPROVAL_LABEL: Record<ApprovalStatus, { text: string; tone: 'neutral' | 'info' | 'ok' | 'warn' }> = {
   draft: { text: 'Memo draft', tone: 'neutral' },
@@ -26,14 +23,16 @@ const STAGE_DOT: Record<PipelineStage, string> = {
   Passed: 'bg-slate-300',
 };
 
-export function Pipeline({ onOpenDeal, onOpenListing, onOpenMarket }: { onOpenDeal: () => void; onOpenListing?: () => void; onOpenMarket?: () => void }) {
+import { QuoteComparison } from '../records/QuoteComparison';
+import { AddToPortfolioButton } from '../portfolio/AddToPortfolioButton';
+import { useRecordsData } from '../records/useRecordsData';
+
+export function Pipeline({ onOpenDeal, onOpenMarket }: { onOpenDeal: () => void; onOpenListing?: () => void; onOpenMarket?: () => void }) {
   const ws = useWorkspace();
-  const market = useMarket();
-  const openListing = (id: string) => {
-    market.openListing(id);
-    onOpenListing?.();
-  };
   const [view, setView] = useState<'board' | 'table'>('board');
+  const [quoteFor, setQuoteFor] = useState<string | null>(null);
+  const { data: records } = useRecordsData();
+  const qDeal = quoteFor ? ws.deals.find((x) => x.id === quoteFor) ?? null : null;
   const [showClosed, setShowClosed] = useState(false);
   const rows = useMemo(() => ws.deals.map(withMetrics), [ws.deals]);
   const totals = pipelineTotals(ws.deals);
@@ -48,6 +47,18 @@ export function Pipeline({ onOpenDeal, onOpenListing, onOpenMarket }: { onOpenDe
 
   return (
     <div className="space-y-4 sm:space-y-5">
+      {qDeal && (
+        <QuoteComparison
+          subject={{ name: qDeal.name, noi: qDeal.noi, value: qDeal.price, existingLoanBalance: null }}
+          rates={records?.rates ?? null}
+          onClose={() => setQuoteFor(null)}
+          onChoose={(c) => {
+            ws.saveDeal({ ...qDeal, chosenQuote: { ...c, chosenAt: new Date().toISOString() }, updatedAt: new Date().toISOString() });
+            ws.log('pipeline', 'Chose a loan quote', qDeal.name, `${c.lender} · ${Math.round(c.amount).toLocaleString('en-US')} at ${c.rateLabel}`);
+            setQuoteFor(null);
+          }}
+        />
+      )}
       <PageHeader
         eyebrow="Acquisitions"
         title="Deal pipeline"
@@ -98,7 +109,7 @@ export function Pipeline({ onOpenDeal, onOpenListing, onOpenMarket }: { onOpenDe
           <div className="mx-auto max-w-[560px] py-10 text-center">
             <h3 className="font-serif text-[22px] font-medium text-slate-900">Your pipeline is empty</h3>
             <p className="mt-2 text-[14px] leading-relaxed text-slate-600">
-              Add a deal from Market, where listings are scored against your buy box, or upload an offering memo in Deal Desk and save it with its underwriting.
+              Add a building from Market (Targets, Buildings, Conversions or Debt), import your listings there, or upload an offering memo in Deal Desk and save it with its underwriting.
               Everything you add is shared with your team.
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -136,7 +147,7 @@ export function Pipeline({ onOpenDeal, onOpenListing, onOpenMarket }: { onOpenDe
                   <div className="space-y-2">
                     {list.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 px-3 py-5 text-center text-[12px] text-slate-400">No deals</p>}
                     {list.map((d) => (
-                      <DealCard key={d.id} d={d} approval={ws.approvals[d.id]?.status} onOpen={() => open(d)} onStage={(st) => ws.setStage(d.id, st)} onListing={d.marketListingId ? () => openListing(d.marketListingId!) : undefined} members={ws.members} />
+                      <DealCard key={d.id} d={d} approval={ws.approvals[d.id]?.status} onOpen={() => open(d)} onStage={(st) => ws.setStage(d.id, st)} onQuotes={() => setQuoteFor(d.id)} members={ws.members} />
                     ))}
                   </div>
                 </section>
@@ -164,7 +175,7 @@ export function Pipeline({ onOpenDeal, onOpenListing, onOpenMarket }: { onOpenDe
                     <td className="py-2.5 pr-3 pl-5">
                       <div className="font-semibold text-slate-900">{d.name}</div>
                       <div className="text-[12px] text-slate-500">
-                        {d.submarket} · {d.assetType}
+                        {dealKind(d)} · {d.submarket ?? 'Manhattan'} · {d.assetType}
                       </div>
                     </td>
                     <td className="px-3">
@@ -186,7 +197,7 @@ export function Pipeline({ onOpenDeal, onOpenListing, onOpenMarket }: { onOpenDe
         </Card>
       )}
       <p className="text-[12px] text-slate-500">
-        Deals saved from Deal Desk carry their modeled IRR and reopen with their full underwriting; deals added from Market link back to the listing.
+        Deals saved from Deal Desk carry their modeled IRR and reopen with their full underwriting; buildings added from Market link back to their public record. Off-market targets start without a price or NOI.
       </p>
     </div>
   );
@@ -217,7 +228,7 @@ function StageSelect({ value, onChange, name }: { value: PipelineStage; onChange
   );
 }
 
-function DealCard({ d, approval, onOpen, onStage, onListing, members }: { d: DealRow; approval?: ApprovalStatus; onOpen: () => void; onStage: (s: PipelineStage) => void; onListing?: () => void; members: WorkspaceUser[] }) {
+function DealCard({ d, approval, onOpen, onStage, onQuotes, members }: { d: DealRow; approval?: ApprovalStatus; onOpen: () => void; onStage: (s: PipelineStage) => void; onQuotes: () => void; members: WorkspaceUser[] }) {
   const openable = !!d.hasMemo;
   const owner = members.find((u) => u.name === d.owner);
   return (
@@ -226,7 +237,7 @@ function DealCard({ d, approval, onOpen, onStage, onListing, members }: { d: Dea
         <div className="min-w-0">
           <h4 className="truncate text-[13.5px] font-bold text-slate-900">{d.name}</h4>
           <p className="truncate text-[12px] text-slate-500">
-            {d.submarket} · {d.assetType}
+            {dealKind(d)} · {d.submarket ?? 'Manhattan'} · {d.assetType}
           </p>
         </div>
         {owner && (
@@ -238,7 +249,7 @@ function DealCard({ d, approval, onOpen, onStage, onListing, members }: { d: Dea
       <dl className="mt-2.5 grid grid-cols-3 gap-x-2 text-[12px]">
         <div>
           <dt className="text-slate-500">Price</dt>
-          <dd className="font-semibold text-slate-900 tnum">{fmtMoneyShort(d.price)}</dd>
+          <dd className="font-semibold text-slate-900 tnum">{d.price ? fmtMoneyShort(d.price) : d.source === 'public-record' ? 'Off-market' : '—'}</dd>
         </div>
         <div>
           <dt className="text-slate-500">Cap</dt>
@@ -263,25 +274,27 @@ function DealCard({ d, approval, onOpen, onStage, onListing, members }: { d: Dea
         )}
         {d.occupancy != null && <span className="text-[11.5px] text-slate-500">{fmtPct(d.occupancy, 0)} leased</span>}
       </div>
-      {d.source === 'market' && d.fitScore != null && (
-        <div className="mt-2.5 flex items-start gap-2 rounded-md bg-slate-50 p-2 ring-1 ring-slate-100">
-          <FitBadge score={d.fitScore} size="sm" />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap gap-1">
-              {(d.signals ?? []).filter(isSignalKey).map((k) => (
-                <SignalChip key={k} k={k} />
-              ))}
-              {(d.signals ?? []).length === 0 && <span className="text-[11.5px] text-slate-500">No signals</span>}
-            </div>
-            {onListing && (
-              <button type="button" onClick={onListing} className="mt-1 text-[12px] font-semibold text-ink-700 hover:underline">
-                Open listing {d.marketListingId} →
-              </button>
-            )}
-          </div>
-        </div>
+      {d.bbl && (
+        <a href={`/app/market?bbl=${d.bbl}`} className="mt-2 inline-block text-[12px] font-semibold text-ink-700 hover:underline">
+          Public record →
+        </a>
       )}
       {d.note && <p className="mt-2 text-[12px] leading-snug text-slate-600">{d.note}</p>}
+      {d.stage === 'Closed' && (
+        <div className="mt-1.5">
+          <AddToPortfolioButton deal={d} size="sm" />
+        </div>
+      )}
+      {d.chosenQuote ? (
+        <p className="mt-1.5 text-[11.5px] text-slate-600">
+          Debt: {d.chosenQuote.lender}, {fmtMoneyShort(d.chosenQuote.amount)} at {d.chosenQuote.rateLabel}{' '}
+          <button type="button" onClick={onQuotes} className="font-semibold text-ink-700 hover:underline">Change</button>
+        </p>
+      ) : (
+        <button type="button" onClick={onQuotes} className="mt-1.5 text-[12px] font-semibold text-ink-700 hover:underline">
+          Compare loan quotes
+        </button>
+      )}
       <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
         <StageSelect value={d.stage} onChange={onStage} name={d.name} />
         {openable ? (

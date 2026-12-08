@@ -80,6 +80,17 @@ describe('supabase schema and row-level security', () => {
     expect((await as<{ role: string }>(C, 'c@one.com', `select role from workspace_members where user_id = $1`, [C]))[0].role).toBe('Principal');
   });
 
+  it('keeps each firm’s portfolio private; members write, admins delete', async () => {
+    await as(A, 'a@one.com', `insert into assets (workspace_id, id, data) values ($1, 'asset-1', '{"name":"One"}')`, [wsA]);
+    expect(await as(B, 'b@two.com', 'select * from assets')).toEqual([]);
+    await expect(as(B, 'b@two.com', `insert into assets (workspace_id, id, data) values ($1, 'evil', '{}')`, [wsA])).rejects.toThrow(/row-level security/);
+    expect(await as(B, 'b@two.com', `update assets set data = '{}' where workspace_id = $1 returning id`, [wsA])).toEqual([]);
+    // A non-admin member can edit but not delete.
+    expect(await as(C, 'c@one.com', `update assets set data = '{"name":"One A"}' where id = 'asset-1' returning id`)).toEqual([{ id: 'asset-1' }]);
+    expect(await as(C, 'c@one.com', `delete from assets where id = 'asset-1' returning id`)).toEqual([]);
+    expect(await as(A, 'a@one.com', `select data->>'name' as n from assets`)).toEqual([{ n: 'One A' }]);
+  });
+
   it('keeps the audit trail append-only', async () => {
     expect(await as(A, 'a@one.com', `delete from audit_events returning id`)).toEqual([]);
     // Another member can't rewrite your entry.
