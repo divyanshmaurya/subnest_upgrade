@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { handleAIRequest, type AIRequest } from '../server/core.js';
 import { RateLimiter } from '../server/guards.js';
 import { bearerToken } from '../server/auth.js';
-import { DEFAULT_VOICE, VOICE_STYLE, VOICES } from '../server/voice.js';
+import { DEFAULT_VOICE, VOICES } from '../server/voice.js';
 import { initialsOf } from '../src/state/Workspace.js';
 
 const ENV = { GEMINI_API_KEY: 'k', SUPABASE_URL: 'https://proj.supabase.co/', SUPABASE_ANON_KEY: 'anon' };
@@ -63,16 +63,14 @@ describe('AI endpoint sign-in', () => {
 });
 
 describe('assistant voice', () => {
-  it('is a female voice directed to an American professional delivery', async () => {
+  it('is one of the female voices', async () => {
     expect(DEFAULT_VOICE).toBe('Kore');
     expect(VOICES).not.toContain('Puck');
-    expect(VOICE_STYLE).toMatch(/female American professional/);
     const fetchImpl = vi.fn().mockImplementation(async () => ok([{ inlineData: { mimeType: 'audio/wav', data: Buffer.from('RIFF0000').toString('base64') } }]));
     await handleAIRequest(req({ task: 'speak', input: { text: 'Cap rate is 6.1%.', voice: 'Charon' } }), { GEMINI_API_KEY: 'k' }, deps(vi.fn(), fetchImpl));
     const sent = JSON.parse(fetchImpl.mock.calls[0][1].body);
     expect(sent.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe('Kore');
-    expect(sent.contents[0].parts[0].text).toContain('General American accent');
-    expect(sent.contents[0].parts[0].text).toMatch(/Cap rate is 6\.1%\.$/);
+    expect(sent.contents[0].parts[0].text).toBe('Cap rate is 6.1%.');
   });
 });
 
