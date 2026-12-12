@@ -428,9 +428,12 @@ export function ChatAssistant() {
                 mode: 'live',
                 answer: { answer: reply, answered: true, sources: dedupeSources(sources), toolCalls, grounding: checkNumbersGrounded(reply, { question: user, results }) },
               });
-            sources = [];
-            toolCalls = [];
-            results = [];
+            // A lookup can end one turn and be spoken in the next: keep its sources until the reply.
+            if (reply) {
+              sources = [];
+              toolCalls = [];
+              results = [];
+            }
             setMsgs((ms) => [...ms, ...add]);
           },
           onEnd: (reason) => {
