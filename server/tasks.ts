@@ -4,7 +4,7 @@
 import type { AITask } from '../shared/aiContract.js';
 import { MAX_OUTPUT_TOKENS } from '../shared/aiContract.js';
 import { normalizeInquiryExtraction, normalizeMemoExtraction } from '../shared/normalize.js';
-import { generate, parseJsonText, type FunctionDeclaration, type GeminiContent } from './gemini.js';
+import { generateWithFallback, parseJsonText, type FunctionDeclaration, type GeminiContent } from './gemini.js';
 import {
   DRAFT_MEMO_SCHEMA,
   DRAFT_MEMO_SYSTEM,
@@ -21,13 +21,20 @@ import { normalizeBuildingQuery } from '../shared/buildingQuery.js';
 
 export interface TaskContext {
   apiKey: string;
+  /** The main model. */
   model: string;
+  /** Tried in order when the main model is overloaded, slow or out of quota. */
+  fallbackModels?: string[];
   signal: AbortSignal;
   fetchImpl?: typeof fetch;
   baseUrl?: string;
   /** Speech model for the speak task. */
   ttsModel?: string;
+  /** Model for live voice sessions. */
+  liveModel?: string;
 }
+
+export const modelsOf = (ctx: TaskContext): string[] => [ctx.model, ...(ctx.fallbackModels ?? [])];
 
 /** The input was malformed: a 400, not an upstream failure. */
 export class TaskInputError extends Error {}
@@ -56,9 +63,8 @@ export async function jsonTask(
   schema: Record<string, unknown>,
 ): Promise<unknown> {
   const contents: GeminiContent[] = [{ role: 'user', parts: [{ text: userText }] }];
-  const r = await generate({
+  const r = await generateWithFallback({
     apiKey: ctx.apiKey,
-    model: ctx.model,
     system,
     contents,
     jsonSchema: schema,
@@ -67,7 +73,7 @@ export async function jsonTask(
     signal: ctx.signal,
     fetchImpl: ctx.fetchImpl,
     baseUrl: ctx.baseUrl,
-  });
+  }, { models: modelsOf(ctx) });
   if (r.finishReason === 'MAX_TOKENS') throw new TaskOutputError('The answer hit the output limit');
   try {
     return parseJsonText(r.text);
@@ -113,6 +119,7 @@ export const RUNNERS: Partial<Record<AITask, TaskRunner>> = {
   ask: (input, ctx) => import('./ask.js').then((m) => m.runAsk(input, ctx)),
   chat: (input, ctx) => import('./ask.js').then((m) => m.runChat(input, ctx)),
   transcribe: (input, ctx) => import('./voice.js').then((m) => m.runTranscribe(input, ctx)),
+  liveToken: (input, ctx) => import('./live.js').then((m) => m.runLiveToken(input, ctx)),
   speak: (input, ctx) => import('./voice.js').then((m) => m.runSpeak(input, ctx)),
 
   draftReply: async (input, ctx) => {

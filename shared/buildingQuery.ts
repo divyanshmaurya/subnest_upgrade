@@ -192,6 +192,19 @@ export function parseBuildingQueryRules(text: string, ctx: BuildingQueryContext)
   return normalizeBuildingQuery({ query: q, unmatched: [] }, ctx);
 }
 
+/**
+ * The filter in a chat question. A short follow-up ("and in Midtown?", "what about hotels?") keeps
+ * the earlier question's filters and replaces only the ones it mentions. Null when there is none.
+ */
+export function chatBuildingQuery(question: string, earlier: string | null, ctx: BuildingQueryContext): BuildingQuery | null {
+  const q = parseBuildingQueryRules(question, ctx).query;
+  if (isEmptyQuery(q)) return null;
+  if (!earlier || !/^\s*(and|what about|how about|only|just|same)\b/i.test(question)) return q;
+  const base = parseBuildingQueryRules(earlier, ctx).query;
+  const set = Object.entries(q).filter(([, v]) => (Array.isArray(v) ? v.length > 0 : v != null));
+  return { ...base, ...Object.fromEntries(set) };
+}
+
 // ------------------------------------------------------------ chips
 
 export interface QueryChip {

@@ -7,6 +7,10 @@ import type { MemoInput } from './memo.js';
 import type { BuildingQueryContext, BuildingQueryParse } from './buildingQuery.js';
 
 export const MAX_INPUT_CHARS = 24_000;
+/** Chat and Ask carry the workspace data (memo, pipeline, public-record digest) with the question. */
+export const MAX_CHAT_INPUT_CHARS = 100_000;
+/** The spoken session's starting context: one line per data set plus the recent conversation. */
+export const MAX_LIVE_CONTEXT_CHARS = 8_000;
 export const MAX_OUTPUT_TOKENS = 4_000;
 export const CLIENT_TIMEOUT_MS = 25_000;
 /** Voice clips: base64 WAV, 16 kHz mono, about 40 seconds at most. */
@@ -22,6 +26,16 @@ export interface TranscribeInput {
   /** Base64 audio, without a data: prefix. */
   audio: string;
   mimeType: string;
+}
+export interface LiveTokenInput {
+  /** What the tools hold and what was said so far, in plain text. */
+  context: string;
+}
+/** A single-use key for one live voice session. The model, prompt and tools are locked into it. */
+export interface LiveToken {
+  token: string;
+  model: string;
+  url: string;
 }
 export interface SpeakInput {
   text: string;
@@ -62,6 +76,8 @@ export interface TaskMap {
   chat: { input: ChatInput; output: AskAnswer };
   transcribe: { input: TranscribeInput; output: { text: string } };
   speak: { input: SpeakInput; output: SpeakOutput };
+  /** Opens a live voice conversation (the browser connects straight to the speech model). */
+  liveToken: { input: LiveTokenInput; output: LiveToken };
   /** Plain-English building search: returns a validated filter object only, never a query. */
   parseBuildingQuery: { input: { text: string; context: BuildingQueryContext }; output: BuildingQueryParse };
 }
@@ -70,7 +86,7 @@ export type AITask = keyof TaskMap;
 export type TaskInput<K extends AITask> = TaskMap[K]['input'];
 export type TaskOutput<K extends AITask> = TaskMap[K]['output'];
 
-export const AI_TASKS: AITask[] = ['ping', 'extractMemo', 'draftMemo', 'extractInquiry', 'draftReply', 'ask', 'chat', 'transcribe', 'speak', 'parseBuildingQuery'];
+export const AI_TASKS: AITask[] = ['ping', 'extractMemo', 'draftMemo', 'extractInquiry', 'draftReply', 'ask', 'chat', 'transcribe', 'speak', 'liveToken', 'parseBuildingQuery'];
 
 export type { AskInput };
 

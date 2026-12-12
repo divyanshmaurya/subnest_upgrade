@@ -1,8 +1,8 @@
 // The one client function every feature uses to reach the AI: askAI({ task, input }).
 // It calls POST /api/ai with the signed-in user's session token. A 429 or a timeout is retried
-// after 1 s and then 3 s (at most twice), and no call blocks for more than about 12 s in all;
-// after that it returns the built-in result (the rule-based parser, or the prepared result for
-// the bundled sample) with a short note. Identical requests are answered once per session.
+// after 1 s and then 3 s (at most twice), and no call blocks for more than about 12 s in all (25 s
+// for chat, Ask and voice, whose answers take several steps); after that it returns the built-in
+// result (the rule-based parser or a scripted answer) with a short note. Identical requests are answered once per session.
 // The status badge comes from a real one-line request after sign-in, cached for 10 minutes.
 
 import { useSyncExternalStore } from 'react';
@@ -21,10 +21,15 @@ const AI_URL = (import.meta.env.VITE_AI_URL as string | undefined)?.trim() || '/
 
 /** The whole wait for one askAI call, retries included. */
 export const AI_TOTAL_BUDGET_MS = 12_000;
+/** Conversation tasks take several model steps, and the server switches models inside this time. */
+const LONG_TASKS: ReadonlySet<AITask> = new Set(['chat', 'ask', 'transcribe', 'speak']);
+const budgetOf = (task: AITask) => (LONG_TASKS.has(task) ? CLIENT_TIMEOUT_MS : AI_TOTAL_BUDGET_MS);
 /** Pauses before the first and second retry. */
 export const AI_RETRY_DELAYS_MS = [1000, 3000];
 /** How long a status check holds. */
 export const AI_STATUS_TTL_MS = 10 * 60_000;
+/** "Unavailable" is checked again sooner: the server's model cool-down is two minutes. */
+export const AI_UNAVAILABLE_TTL_MS = 2 * 60_000;
 const STATUS_KEY = 'subnest.aiStatus';
 
 let state: ModeState = { status: 'checking', model: null };
@@ -78,7 +83,7 @@ function cachedStatus(): ModeState | null {
   } catch {
     /* no storage */
   }
-  if (c && (c.status === 'live' || c.status === 'unavailable') && Date.now() - c.at < AI_STATUS_TTL_MS) return { status: c.status, model: c.model };
+  if (c && (c.status === 'live' || c.status === 'unavailable') && Date.now() - c.at < (c.status === 'live' ? AI_STATUS_TTL_MS : AI_UNAVAILABLE_TTL_MS)) return { status: c.status, model: c.model };
   return null;
 }
 
@@ -152,9 +157,9 @@ function retryable(err: unknown): boolean {
   return err instanceof ApiError && (err.status === 429 || err.status === 504 || err.status === 503);
 }
 
-/** One live call: retries a 429 or timeout after 1 s, then 3 s, all within AI_TOTAL_BUDGET_MS. */
+/** One live call: retries a 429 or timeout after 1 s, then 3 s, all within the task's budget. */
 async function callWithRetry<K extends AITask>(task: K, input: TaskInput<K>): Promise<TaskOutput<K>> {
-  const deadline = Date.now() + AI_TOTAL_BUDGET_MS;
+  const deadline = Date.now() + budgetOf(task);
   for (let attempt = 0; ; attempt++) {
     const left = deadline - Date.now();
     try {
@@ -180,20 +185,27 @@ export function __clearAICache() {
 export async function askAI<K extends AITask>({ task, input }: { task: K; input: TaskInput<K> }): Promise<AIResult<TaskOutput<K>>> {
   await checkLiveAI();
   let reason = 'is not configured';
-  if (state.status === 'live') {
+  // A person waiting in the chat always gets a real attempt, even while the badge says limited.
+  if (state.status === 'live' || task === 'chat') {
     const key = `${task}:${JSON.stringify(input)}`;
     let p = sessionCache.get(key) as Promise<TaskOutput<K>> | undefined;
     if (!p) {
-      p = callWithRetry(task, input);
-      sessionCache.set(key, p);
+      p = state.status === 'live' ? callWithRetry(task, input) : callApi(task, input, CLIENT_TIMEOUT_MS);
+      // A live voice token works once, so it is never reused.
+      if (task !== 'liveToken') sessionCache.set(key, p);
       p.catch(() => sessionCache.delete(key));
     }
     try {
-      return { data: await p, mode: 'live' };
+      const data = await p;
+      if (state.status !== 'live') saveStatus('live', state.model);
+      return { data, mode: 'live' };
     } catch (err) {
       reason = err instanceof Error && err.name === 'AbortError' ? 'timed out' : err instanceof ApiError && err.status === 401 ? 'needs you to sign in again' : 'is unavailable';
-      // Still busy after the retries: say so on the badge, and use built-in answers for 10 minutes.
-      if (retryable(err)) saveStatus('unavailable', state.model);
+      // Still refused after the retries: say so on the badge, and use built-in answers for two
+      // minutes. One slow answer is not an outage, so a timeout changes nothing.
+      if (err instanceof ApiError && (err.status === 429 || err.status === 503) && task !== 'liveToken') saveStatus('unavailable', state.model);
+      // A built-in chat answer would hide the one thing the user can fix.
+      if (task === 'chat' && err instanceof ApiError && err.status === 401) throw new AIUnavailableError('Your session has expired. Sign in again to keep chatting.');
     }
   }
   const fb = getFallback(task, input);

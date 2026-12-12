@@ -20,10 +20,25 @@ export interface AskBuilding {
   /** Latest reported occupancy (city benchmarking), percent, with its year. */
   occupancy: { pct: number; year: number } | null;
   lastSale: { date: string | null; amount: number | null } | null;
-  lastMortgage: { date: string | null; amount: number | null } | null;
+  lastMortgage: { date: string | null; amount: number | null; lender?: string | null } | null;
   securitizedLoan: { balance: number | null; rate: number | null; maturity: string | null; status: string | null } | null;
   conversion: { eligible: boolean; score: number } | null;
   target: { score: number; signals: string[]; names?: string[] } | null;
+  /** Only for buildings named in the question or open on screen. Null: none in the loaded records. */
+  violations?: { open: number; hazardous: number; balanceDue: number; latest: string | null } | null;
+  /** Other buildings with the same owner of record (a name match only). */
+  sameOwner?: { count: number; buildings: { address: string; assetClass: string; grossSf: number | null }[] } | null;
+}
+
+/** The buildings that match the filters read from the question, counted over every loaded building. */
+export interface AskSearch {
+  /** Signals are only worked out for buildings inside the buy box. */
+  buyBoxOnly?: boolean;
+  filters: string[];
+  count: number;
+  totalSf: number;
+  /** Largest first. */
+  buildings: AskBuilding[];
 }
 
 export interface AskLoanDue {
@@ -40,6 +55,8 @@ export interface AskRecords {
   buildingCount: number;
   /** Buildings matched to addresses in the question, then the open and watched ones. */
   named: AskBuilding[];
+  /** Absent when the question contains no filter. */
+  search?: AskSearch | null;
   topTargets: AskBuilding[];
   targetFunnel: { total: number; inBox: number; withSignal: number } | null;
   conversions: AskBuilding[];
@@ -79,13 +96,27 @@ export function buildingView(b: AskBuilding) {
     ownerAsRecorded: b.owner ?? 'not an entity name in the record',
     reportedOccupancy: b.occupancy ? `${b.occupancy.pct}% (${b.occupancy.year} benchmarking)` : 'not reported',
     lastSale: b.lastSale ? `${money(b.lastSale.amount)} on ${b.lastSale.date ?? 'an unrecorded date'}` : 'none in the loaded deeds',
-    lastMortgage: b.lastMortgage ? `${money(b.lastMortgage.amount)} on ${b.lastMortgage.date ?? 'an unrecorded date'}` : 'none in the loaded mortgages',
+    lastMortgage: b.lastMortgage ? `${money(b.lastMortgage.amount)} on ${b.lastMortgage.date ?? 'an unrecorded date'}${b.lastMortgage.lender ? `, lender as recorded ${b.lastMortgage.lender}` : ''}` : 'none in the loaded mortgages',
     securitizedLoan: b.securitizedLoan
       ? `${money(b.securitizedLoan.balance)} at ${b.securitizedLoan.rate != null ? `${(b.securitizedLoan.rate * 100).toFixed(2)}%` : 'an unreported rate'}, maturing ${b.securitizedLoan.maturity ?? 'not reported'}${b.securitizedLoan.status ? `, ${b.securitizedLoan.status}` : ''}`
       : 'none found in loaded SEC filings',
     conversionScreen: b.conversion ? (b.conversion.eligible ? `eligible, score ${b.conversion.score} of 100` : 'not eligible') : 'not screened',
     targetScore: b.target ? `${b.target.score} points: ${b.target.signals.join('; ') || 'no signals'}` : 'outside the buy box or no signal',
     signalsFired: b.target?.names ?? [],
+    ...(b.violations !== undefined
+      ? {
+          buildingViolations: b.violations
+            ? `${b.violations.open} open, ${b.violations.hazardous} of them class 1 (immediately hazardous), ${money(b.violations.balanceDue)} in penalties due${b.violations.latest ? `, latest ${b.violations.latest}` : ''}`
+            : 'none in the loaded city violation records',
+        }
+      : {}),
+    ...(b.sameOwner !== undefined
+      ? {
+          sameOwnerOfRecord: b.sameOwner?.count
+            ? { otherBuildings: b.sameOwner.count, largest: b.sameOwner.buildings.map((x) => `${x.address} (${x.assetClass}${x.grossSf ? `, ${x.grossSf.toLocaleString('en-US')} SF` : ''})`), note: 'Matched by recorded name only; one owner can use many entities.' }
+            : 'no other loaded building has the same recorded owner name; one owner can use many entities',
+        }
+      : {}),
   };
 }
 
@@ -106,6 +137,31 @@ const findBuilding: Runner = (args, data) => {
     return { result: { error: `No building matching "${q}" was sent. Ask the user to open it on the Buildings tab, or to give the street number and street.` }, sources: [] };
   const out = hits.slice(0, 5);
   return { result: { buildings: out.map(buildingView) }, sources: out.map((b) => src(b, `BBL ${b.bbl} · public record`)) };
+};
+
+const searchBuildings: Runner = (args, data) => {
+  const r = data.records;
+  if (!r) return NO_RECORDS;
+  const s = r.search;
+  if (!s)
+    return {
+      result: { error: 'No filter could be read from the question. Filters: property type, Manhattan neighborhood, square feet, year built, floors, reported occupancy, year last sold, year of last mortgage, loan due within months, or a signal such as unsafe facade or unpaid city charges.' },
+      sources: [],
+    };
+  const out = s.buildings.slice(0, lim(args, 5, 10));
+  return {
+    result: {
+      filtersApplied: s.filters,
+      matchingBuildings: s.count,
+      totalGrossSf: s.totalSf,
+      searched: s.buyBoxOnly
+        ? `only the ${r.targetFunnel?.inBox.toLocaleString('en-US') ?? ''} buildings inside the user's buy box, because signals are worked out there`
+        : `${r.buildingCount.toLocaleString('en-US')} Manhattan commercial buildings`,
+      largest: out.map(buildingView),
+      note: 'A building with no record for a filter is not counted. Tell the user which filters were applied, and any part of the question they leave out.',
+    },
+    sources: out.map((b) => src(b, `${b.grossSf ? `${b.grossSf.toLocaleString('en-US')} SF` : 'Size not recorded'} · BBL ${b.bbl}`)),
+  };
 };
 
 const topTargets: Runner = (args, data) => {
@@ -175,10 +231,26 @@ export const RECORDS_TOOLS: Record<string, { decl: ToolDeclaration; run: Runner 
     decl: {
       name: 'findBuilding',
       description:
-        'Public-record facts for a Manhattan building named by address: type, size, year built, owner as recorded, reported occupancy, last sale and mortgage, any securitized loan, the conversion screen and the target score. Only buildings named in the question or open on screen are available.',
+        'Public-record facts for a Manhattan building named by address: type, size, year built, owner as recorded and other buildings under the same owner name, reported occupancy, last sale, last mortgage and its lender, open city violations, any securitized loan, the conversion screen and the target score. Only buildings named in the question or open on screen are available.',
       parameters: { type: 'object', properties: { address: { type: 'string', description: 'Street address, e.g. "350 Fifth Avenue", or a 10-digit BBL' } } },
     },
     run: findBuilding,
+  },
+  searchBuildings: {
+    decl: {
+      name: 'searchBuildings',
+      description:
+        'Counts and lists Manhattan buildings that match filters: property type, neighborhood, square feet, year built, floors, occupancy, last sale or mortgage year, loans coming due, or a signal (unsafe facade, unpaid city charges, vacant storefronts, low occupancy, unused floor area). Use it for "how many", "which buildings", "largest" and "show me" questions. Returns the filters that were applied, the exact count and the largest matches.',
+      parameters: {
+        type: 'object',
+        properties: {
+          filters: { type: 'string', description: 'The filters in plain words, e.g. "office buildings in Midtown over 500,000 square feet built before 1960"' },
+          limit: { type: 'number', description: 'How many to list, 1–10 (default 5)' },
+        },
+        required: ['filters'],
+      },
+    },
+    run: searchBuildings,
   },
   topTargets: {
     decl: {

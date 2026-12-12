@@ -303,16 +303,18 @@ The sync code is `shared/records/runner.ts`. It is shared by the CLI (`scripts/r
   - **Per-IP rate limit.**
   - **Sign-in:** a valid Supabase session is required for every task except `ping`. The access token is verified with Supabase Auth and cached for 60 s (`server/auth.ts`).
 - **Model.** Gemini, as configured (`GEMINI_MODEL`, default `gemini-3.8-flash`), through `server/gemini.ts`. The key stays in Amplify secrets. The server stops at about 22 s, so the browser gets a real error rather than an abort.
-- **Tasks** (`shared/aiContract.ts`): `ping`, `extractMemo`, `draftMemo`, `extractInquiry`, `draftReply`, `ask`, `chat`, `transcribe`, `speak`, `parseBuildingQuery`.
+  - **Fallback models:** if a model is overloaded, out of quota, or slow (9 s per step in chat), the server moves to the next one (`GEMINI_FALLBACK_MODELS`, default `gemini-3.5-flash`, then `gemini-3.5-flash-lite`). A failed model goes to the back of the list for two minutes.
+  - **Live voice:** `liveToken` returns a single-use token with the model, prompt, voice and tools locked in. The browser then streams audio straight to the speech model (`src/lib/liveVoice.ts`) and runs the tools itself, over the same data as the typed chat. If that cannot connect, voice goes one utterance at a time through `transcribe`, `chat` and `speak`.
+- **Tasks** (`shared/aiContract.ts`): `ping`, `extractMemo`, `draftMemo`, `extractInquiry`, `draftReply`, `ask`, `chat`, `transcribe`, `speak`, `liveToken`, `parseBuildingQuery`.
   - Tool-using tasks run a loop over the tools in `shared/askTools.ts` and `shared/recordsAskTools.ts`.
   - Answers are grounded: every number must appear in a tool result.
 - **Client** (`src/lib/askAI.ts`):
-  - **Retries:** a 429, 503, 504 or timeout is retried after 1 s, then after 3 s, at most twice. The whole call is capped at about 12 s, after which the built-in fallback (`src/lib/fallbacks.ts`) answers with a note.
+  - **Retries:** a 429, 503, 504 or timeout is retried after 1 s, then after 3 s, at most twice. The whole call is capped at about 12 s (25 s for chat, Ask and voice), after which the built-in fallback (`src/lib/fallbacks.ts`) answers with a note.
   - **Status badge:**
     - after sign-in, a `ping` plus one tiny real request (a two-word search);
     - the result is cached for 10 minutes in `localStorage`;
     - badge text: **AI live**, or **AI limited, using built-in answers**;
-    - a call that still fails after its retries switches the badge to limited for the next 10 minutes, so later calls fall back at once.
+    - a call still refused (429 or 503) after its retries switches the badge to limited for two minutes, so later calls fall back at once. Chat always makes a real attempt. A timeout does not change the badge.
   - **Session cache:** identical requests (same task and input) share one live answer, so repeating a question does not spend quota.
 
 ## 7. Security summary
@@ -325,7 +327,7 @@ The sync code is `shared/records/runner.ts`. It is shared by the CLI (`scripts/r
 
 ## 8. Testing and quality gates
 
-- **415 Vitest tests** (`npm test`) cover:
+- **430 Vitest tests** (`npm test`) cover:
   - the calculators, signals, conversion rules, comps, same-owner matching, the memo model and its rendering;
   - list and deal exports, address matching;
   - each record adapter, against real fixture rows in `tests/fixtures/records/`;

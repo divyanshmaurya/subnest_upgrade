@@ -17,6 +17,7 @@ function recordsAnswer(input: ChatInput): { data: AskAnswer; note: string } | nu
   else if (/matur|coming due|cmbs|securiti|refinanc/i.test(q)) tool = 'loansComingDue';
   else if (/portfolio|my buildings|our buildings/i.test(q)) tool = 'portfolioSummary';
   else if (/target|top\b|best (buildings|deals|opportunities)|buy ?box|signals?/i.test(q)) tool = 'topTargets';
+  else if (r.search && !/\b\d{1,5}\s+(?:[nsew]\.?\s+)?\w+\s+(?:street|st|avenue|ave|place|plaza)\b/i.test(q)) tool = 'searchBuildings';
   else if (r.named.length && /\b\d{1,5}\s+\w/.test(q)) tool = 'findBuilding';
   else return null;
   const args: Record<string, unknown> = tool === 'findBuilding' ? { address: r.named[0]!.address } : {};
@@ -26,7 +27,11 @@ function recordsAnswer(input: ChatInput): { data: AskAnswer; note: string } | nu
   const lines: string[] = [];
   type View = Record<string, unknown> & { address: string; bbl: string };
   const bline = (b: View, extra: string) => `- **${b.address}** (BBL ${b.bbl}): ${extra}`;
-  if (tool === 'topTargets') {
+  if (tool === 'searchBuildings') {
+    const t = res.largest as (View & { area: string; grossSf: unknown; yearBuilt: unknown })[];
+    lines.push(`**${Number(res.matchingBuildings).toLocaleString('en-US')}** buildings match (${(res.filtersApplied as string[]).join(', ')}), searching ${res.searched}.${t.length ? ' The largest:' : ''}`);
+    for (const b of t) lines.push(bline(b, `${b.area}, ${typeof b.grossSf === 'number' ? `${b.grossSf.toLocaleString('en-US')} SF` : 'size not recorded'}, built ${b.yearBuilt}.`));
+  } else if (tool === 'topTargets') {
     const t = res.targets as (View & { targetScore: string; area: string; signalsFired: string[] })[];
     lines.push(`Top ${t.length} targets in your buy box (${res.funnel}):`);
     for (const b of t) lines.push(bline(b, `${b.area}, ${b.targetScore.split(':')[0]}: ${b.signalsFired.join(', ').toLowerCase() || 'no signals'}.`));
@@ -56,7 +61,7 @@ function recordsAnswer(input: ChatInput): { data: AskAnswer; note: string } | nu
 const plain = (answer: string, answered = true): AskAnswer => ({ answer, answered, sources: [], toolCalls: [], grounding: { checked: 0, ungrounded: [] } });
 
 export const CHAT_INTRO =
-  "Hi, I'm the SubNest assistant. Ask me about a building by address, today's top targets, conversion candidates, loans coming due, your portfolio, the pipeline, the deal open in Deal Desk, its rent roll, returns and debt, the vacant suites or the leasing inquiries. You can type, or press the microphone and talk to me.";
+  "Hi, I'm the SubNest assistant. Ask me about a building by address, how many buildings match a description, today's top targets, conversion candidates, loans coming due, your portfolio, the pipeline, the deal open in Deal Desk, its rent roll, returns and debt, the vacant suites or the leasing inquiries. You can type, or press the microphone and talk to me.";
 
 export function chatFallback(input: ChatInput): { data: AskAnswer; note: string } {
   const q = input.question.trim();

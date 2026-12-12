@@ -5,19 +5,25 @@
 // Protections: POST only, same-origin check, input capped at MAX_INPUT_CHARS, output capped
 // at MAX_OUTPUT_TOKENS, per-IP rate limit, and no logging of request or document text.
 
-import { isAITask, MAX_AUDIO_CHARS, MAX_INPUT_CHARS } from '../shared/aiContract.js';
+import { isAITask, MAX_AUDIO_CHARS, MAX_CHAT_INPUT_CHARS, MAX_INPUT_CHARS } from '../shared/aiContract.js';
 import { clientIp, isSameOrigin, RateLimiter, type HeaderBag } from './guards.js';
 import { GeminiError } from './gemini.js';
 import { RUNNERS, TaskInputError, TaskOutputError } from './tasks.js';
 import { authConfigured, bearerToken, verifyUser } from './auth.js';
 
 export const DEFAULT_MODEL = 'gemini-3.8-flash';
+/** Tried in order when the main model is overloaded, slow or out of quota. */
+export const DEFAULT_FALLBACK_MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite'];
 /** Stay under the browser's 25 s timeout so the client gets a real error, not an abort. */
 export const SERVER_DEADLINE_MS = 22_000;
 
 export interface AIEnv {
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  /** Comma-separated; replaces DEFAULT_FALLBACK_MODELS. */
+  GEMINI_FALLBACK_MODELS?: string;
+  /** Model for live voice conversations. */
+  GEMINI_LIVE_MODEL?: string;
   /** Speech model for voice replies. */
   GEMINI_TTS_MODEL?: string;
   ALLOWED_ORIGINS?: string;
@@ -94,8 +100,9 @@ export async function handleAIRequest(req: AIRequest, env: AIEnv, deps: AIDeps =
   if (!body || typeof body !== 'object') return reply(400, { ok: false, error: 'Invalid request' });
   const { task, input } = body as { task?: unknown; input?: unknown };
   if (!isAITask(task)) return reply(400, { ok: false, error: 'Unknown task' });
-  // Voice clips get their own, larger cap (checked again by the transcribe task).
-  const cap = task === 'transcribe' ? MAX_AUDIO_CHARS + 2_000 : MAX_INPUT_CHARS;
+  // Voice clips get their own, larger cap (checked again by the transcribe task). Chat and Ask
+  // send the workspace data with the question, which is larger than one document.
+  const cap = task === 'transcribe' ? MAX_AUDIO_CHARS + 2_000 : task === 'chat' || task === 'ask' ? MAX_CHAT_INPUT_CHARS : MAX_INPUT_CHARS;
   if (JSON.stringify(input ?? {}).length > cap) {
     return reply(413, { ok: false, error: `Input over ${cap} characters` });
   }
@@ -120,6 +127,8 @@ export async function handleAIRequest(req: AIRequest, env: AIEnv, deps: AIDeps =
     const data = await runner(input, {
       apiKey: env.GEMINI_API_KEY,
       model,
+      fallbackModels: env.GEMINI_FALLBACK_MODELS?.trim() ? env.GEMINI_FALLBACK_MODELS.split(',').map((s) => s.trim()).filter(Boolean) : DEFAULT_FALLBACK_MODELS,
+      liveModel: env.GEMINI_LIVE_MODEL?.trim() || undefined,
       signal: ctrl.signal,
       fetchImpl: deps.fetchImpl,
       baseUrl: env.GEMINI_BASE_URL?.trim() || undefined,

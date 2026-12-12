@@ -36,7 +36,7 @@ export function ModeBadge({ tint = 'light' }: { tint?: Tint }) {
   const label = mode.status === 'checking' ? 'Connecting…' : mode.isLive ? 'AI live' : 'AI limited, using built-in answers';
   const title = mode.isLive
     ? `Gemini${mode.model ? ` (${mode.model})` : ''}. Every number is computed in code; the AI never does arithmetic.`
-    : 'The AI service is busy or not reachable (checked in the last 10 minutes). Search uses the built-in parser and all calculations still work.';
+    : 'The AI service is busy or not reachable (checked in the last 2 minutes). Search uses the built-in parser and all calculations still work.';
   const look =
     tint === 'dark'
       ? mode.isLive

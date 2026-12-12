@@ -809,7 +809,7 @@ export function describeAskData(data: AskData): string {
   if (data.pipeline?.length) lines.push(`Acquisitions pipeline: ${data.pipeline.length} deals (listPipelineDeals).`);
   if (data.records)
     lines.push(
-      `Public records: ${data.records.buildingCount.toLocaleString('en-US')} Manhattan commercial buildings from city, county and SEC filings${data.records.checkedAt ? `, checked ${data.records.checkedAt.slice(0, 10)}` : ''}; ${data.records.named.length} named in the question or open on screen (findBuilding, topTargets, conversionCandidates, loansComingDue, portfolioSummary).`,
+      `Public records: ${data.records.buildingCount.toLocaleString('en-US')} Manhattan commercial buildings from city, county and SEC filings${data.records.checkedAt ? `, checked ${data.records.checkedAt.slice(0, 10)}` : ''}; ${data.records.named.length} named in the conversation or open on screen (findBuilding, searchBuildings, topTargets, conversionCandidates, loansComingDue, portfolioSummary).`,
     );
   return lines.join('\n');
 }

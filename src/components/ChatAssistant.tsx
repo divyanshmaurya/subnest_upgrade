@@ -1,7 +1,8 @@
 // The SubNest assistant: a chat panel available on every workspace screen, with a hands-free
 // voice mode. Text goes through the `chat` task (Gemini with the same data tools as Ask);
-// voice records the microphone, transcribes it with Gemini, answers, and reads the answer
-// aloud with a Gemini voice. If Gemini is unavailable the browser's own speech engines stand in.
+// voice is a live, streamed conversation with the same data tools. If that cannot connect, voice
+// records one utterance at a time, transcribes it, answers and reads the answer aloud; and if
+// Gemini is unavailable the browser's own speech engines stand in.
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { askAI, useAIMode } from '../lib/askAI';
@@ -19,12 +20,16 @@ import {
   unlockAudio,
   type Playback,
 } from '../lib/voice';
+import { startLiveVoice, type LiveSession } from '../lib/liveVoice';
 import { useDeal } from '../state/DealState';
 import { useLeasing } from '../state/LeasingState';
 import { useWorkspace } from '../state/Workspace';
 import { useAskRecords } from '../records/askDigest';
-import type { AskTurn } from '../../shared/askTools';
-import type { AskAnswer } from '../../shared/types';
+import { describeAskData, runAskTool, type AskTurn } from '../../shared/askTools';
+import { dedupeSources } from '../../shared/askScript';
+import { checkNumbersGrounded } from '../../shared/grounding';
+import { MAX_LIVE_CONTEXT_CHARS } from '../../shared/aiContract';
+import type { AskAnswer, SourceRef, ToolCallTrace } from '../../shared/types';
 import { MiniMarkdown } from './MiniMarkdown';
 import { Badge, StatusIcon, Spinner, cx } from './ui';
 
@@ -43,10 +48,10 @@ interface Msg {
 type Phase = 'off' | 'starting' | 'listening' | 'transcribing' | 'thinking' | 'speaking';
 
 const STARTERS = [
+  'What are the top targets today, and why?',
+  'Largest office buildings in the Financial District',
+  'Tell me about 125 Park Avenue',
   'How is the pipeline looking?',
-  'Best value-add office deals in Brooklyn',
-  'What is the cap rate at the asking price?',
-  'Which leases expire in 2027?',
   'What does debt yield mean?',
 ];
 
@@ -85,7 +90,7 @@ function AnswerMeta({ m }: { m: Msg }) {
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
       {m.mode === 'fallback' && <Badge tone="neutral" title={m.note}>Built-in answer</Badge>}
-      {a.toolCalls.length > 0 &&
+      {a.toolCalls.length > 0 && a.grounding.checked > 0 &&
         (a.grounding.ungrounded.length === 0 ? (
           <Badge tone="ok" title="Every number in the answer appears in the tool results.">
             <StatusIcon tone="ok" /> Numbers checked
@@ -110,6 +115,14 @@ function AnswerMeta({ m }: { m: Msg }) {
         </details>
       )}
     </div>
+  );
+}
+
+function RetryButton({ m, disabled, onRetry }: { m: Msg; disabled: boolean; onRetry: (id: number) => void }) {
+  return (
+    <button type="button" onClick={() => onRetry(m.id)} disabled={disabled} className="mt-1.5 block text-[12.5px] font-semibold text-ink-700 underline-offset-2 hover:underline disabled:opacity-50">
+      Try again
+    </button>
   );
 }
 
@@ -169,6 +182,7 @@ export function ChatAssistant() {
   const session = useRef(0);
   const stopCurrent = useRef<(() => void) | null>(null);
   const playing = useRef<Playback | null>(null);
+  const liveVoice = useRef<LiveSession | null>(null);
   const analyzed = useRef(false);
 
   const live = ai.isLive;
@@ -221,7 +235,8 @@ export function ChatAssistant() {
             holdYears: d.holdYears,
             approval: ws.approvals[d.id]?.status ?? null,
           })),
-          records: askRecords(question),
+          // The last question and answer too, so "who lent on it?" still finds the building.
+          records: askRecords(question, [...history].reverse().flatMap((t) => [t.question, t.answer])),
         },
       };
     },
@@ -230,13 +245,18 @@ export function ChatAssistant() {
 
   /** Sends one user turn and returns the assistant's reply text (or null on failure). */
   const send = useCallback(
-    async (question: string, via: 'voice' | 'text'): Promise<string | null> => {
+    async (question: string, via: 'voice' | 'text', retryOf?: number): Promise<string | null> => {
       const q = question.trim().slice(0, 600);
       if (!q) return null;
       const uid = nextId.current++;
       const aid = nextId.current++;
       const input = buildInput(q, via === 'voice');
-      setMsgs((ms) => [...ms, { id: uid, role: 'user', text: q, via }, { id: aid, role: 'assistant', text: '', pending: true }]);
+      // Trying again replaces the failed reply, under the same question.
+      setMsgs((ms) =>
+        retryOf !== undefined
+          ? ms.map((m) => (m.id === retryOf ? { id: aid, role: 'assistant', text: '', pending: true } : m))
+          : [...ms, { id: uid, role: 'user', text: q, via }, { id: aid, role: 'assistant', text: '', pending: true }],
+      );
       try {
         const res = await askAI({ task: 'chat', input });
         setMsgs((ms) => ms.map((m) => (m.id === aid ? { ...m, pending: false, text: res.data.answer, answer: res.data, mode: res.mode, note: res.note } : m)));
@@ -277,6 +297,8 @@ export function ChatAssistant() {
 
   const endVoice = useCallback(() => {
     session.current++;
+    liveVoice.current?.stop();
+    liveVoice.current = null;
     stopCurrent.current?.();
     stopCurrent.current = null;
     playing.current?.stop();
@@ -360,12 +382,87 @@ export function ChatAssistant() {
     playing.current?.stop();
     setVoiceError(null);
     const sid = ++session.current;
-    void voiceLoop(sid);
+    void (async () => {
+      if (live && canRecord() && (await startLive(sid))) return;
+      if (sid === session.current) void voiceLoop(sid);
+    })();
+  };
+
+  /** Opens the streamed conversation. False when it cannot connect, so the step-by-step voice takes over. */
+  const startLive = async (sid: number): Promise<boolean> => {
+    setPhase('starting');
+    let sources: SourceRef[] = [];
+    let toolCalls: ToolCallTrace[] = [];
+    let results: unknown[] = [];
+    const now = () => sid === session.current;
+    try {
+      const s = await startLiveVoice(
+        async () => {
+          const input = buildInput('', true);
+          const said = input.history.map((t) => `User: ${t.question}\nYou: ${t.answer}`).join('\n');
+          const context = `${describeAskData(input.data)}${said ? `\n\nEarlier in this conversation:\n${said}` : ''}`;
+          return (await askAI({ task: 'liveToken', input: { context: context.slice(0, MAX_LIVE_CONTEXT_CHARS) } })).data;
+        },
+        {
+          onState: (p) => now() && setPhase(p),
+          onLevel: (v) => now() && setLevel(v),
+          onHeard: (t) => now() && setInterim(t),
+          onTool: (name, args, heard) => {
+            // The tool gets the same data the typed chat would send for these words.
+            const words = [args.address, args.filters].filter((x): x is string => typeof x === 'string' && !!x.trim()).join(' ');
+            const out = runAskTool(name, args, buildInput(words || heard, true).data);
+            sources.push(...out.sources);
+            toolCalls.push({ name, args });
+            results.push(out.result);
+            return out.result;
+          },
+          onTurn: ({ user, reply }) => {
+            setInterim('');
+            const add: Msg[] = [];
+            if (user) add.push({ id: nextId.current++, role: 'user', text: user, via: 'voice' });
+            if (reply)
+              add.push({
+                id: nextId.current++,
+                role: 'assistant',
+                text: reply,
+                mode: 'live',
+                answer: { answer: reply, answered: true, sources: dedupeSources(sources), toolCalls, grounding: checkNumbersGrounded(reply, { question: user, results }) },
+              });
+            sources = [];
+            toolCalls = [];
+            results = [];
+            setMsgs((ms) => [...ms, ...add]);
+          },
+          onEnd: (reason) => {
+            if (!now()) return;
+            liveVoice.current = null;
+            if (reason) setVoiceError(reason);
+            endVoice();
+          },
+        },
+      );
+      if (!now()) {
+        s.stop();
+        return true;
+      }
+      liveVoice.current = s;
+      return true;
+    } catch (e) {
+      if (!now()) return true;
+      if (e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'NotFoundError')) {
+        setVoiceError(e.name === 'NotFoundError' ? 'No microphone was found. Connect one, or type your question.' : 'Microphone access was blocked. Allow it in the browser’s site settings and try again.');
+        endVoice();
+        return true;
+      }
+      return false;
+    }
   };
 
   /** Tapping the orb: while speaking, interrupt and listen; while listening, finish the turn. */
   const onOrb = () => {
-    if (phase === 'speaking') {
+    if (liveVoice.current) {
+      if (phase === 'speaking') liveVoice.current.interrupt();
+    } else if (phase === 'speaking') {
       stopCurrent.current?.();
       playing.current?.stop();
     } else if (phase === 'listening') {
@@ -386,6 +483,11 @@ export function ChatAssistant() {
     setText('');
     void send(q, 'text');
   };
+  const retry = (id: number) => {
+    const i = msgsRef.current.findIndex((m) => m.id === id);
+    const q = msgsRef.current[i - 1];
+    if (q?.role === 'user' && !pending) void send(q.text, 'text', id);
+  };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
@@ -393,7 +495,7 @@ export function ChatAssistant() {
     }
   };
 
-  const voiceEngine = live ? 'Gemini voice' : 'Browser voice (AI unavailable)';
+  const voiceEngine = liveVoice.current ? 'Live conversation. Talk at any time to interrupt.' : live ? 'Gemini voice' : 'Browser voice (AI unavailable)';
 
   if (!open) {
     return (
@@ -483,13 +585,17 @@ export function ChatAssistant() {
                     <Spinner /> Thinking…
                   </div>
                 ) : m.error ? (
-                  <div className="rounded-2xl rounded-tl-sm bg-red-50 px-3.5 py-2.5 text-[13px] text-red-800 ring-1 ring-red-200">{m.text}</div>
+                  <div className="rounded-2xl rounded-tl-sm bg-red-50 px-3.5 py-2.5 text-[13px] text-red-800 ring-1 ring-red-200">
+                    {m.text}
+                    <RetryButton m={m} disabled={pending || voiceOn} onRetry={retry} />
+                  </div>
                 ) : (
                   <div className="group rounded-2xl rounded-tl-sm bg-white px-3.5 py-2 text-[13.5px] leading-relaxed text-slate-800 ring-1 ring-slate-200">
                     <MiniMarkdown text={m.text} compact />
                     <div className="flex items-start gap-2">
                       <div className="min-w-0 flex-1">
                         <AnswerMeta m={m} />
+                        {m.mode === 'fallback' && <RetryButton m={m} disabled={pending || voiceOn} onRetry={retry} />}
                       </div>
                       {(live || canSpeakWithBrowser()) && !voiceOn && (
                         <button
@@ -530,10 +636,14 @@ export function ChatAssistant() {
             <div className="text-[11.5px] text-slate-500">{voiceEngine}</div>
           </div>
           <div className="mt-3 flex items-center justify-between gap-2">
-            <label className="flex items-center gap-2 text-[12.5px] text-slate-600">
-              <input type="checkbox" checked={speakReplies} onChange={(e) => setSpeakReplies(e.target.checked)} className="size-4 accent-ink-700" />
-              Speak replies
-            </label>
+            {liveVoice.current ? (
+              <span />
+            ) : (
+              <label className="flex items-center gap-2 text-[12.5px] text-slate-600">
+                <input type="checkbox" checked={speakReplies} onChange={(e) => setSpeakReplies(e.target.checked)} className="size-4 accent-ink-700" />
+                Speak replies
+              </label>
+            )}
             <button
               type="button"
               onClick={endVoice}
@@ -558,7 +668,7 @@ export function ChatAssistant() {
               onKeyDown={onKeyDown}
               rows={1}
               maxLength={600}
-              placeholder="Ask about a deal or lease…"
+              placeholder="Ask about a building, deal or lease…"
               className="max-h-28 min-h-10 min-w-0 flex-1 resize-none rounded-xl border border-slate-200 px-3 py-2 text-[14px] outline-none focus:border-ink-400 focus:ring-2 focus:ring-ink-100"
             />
             <button

@@ -70,7 +70,7 @@ describe('voice tasks', () => {
     expect((await handleAIRequest(post({ task: 'transcribe', input: { audio: big, mimeType: 'audio/wav' } }), ENV, deps(fetchImpl))).status).toBe(200);
     expect((await handleAIRequest(post({ task: 'transcribe', input: { audio: 'A'.repeat(MAX_AUDIO_CHARS + 3_000), mimeType: 'audio/wav' } }), ENV, deps(fetchImpl))).status).toBe(413);
     expect((await handleAIRequest(post({ task: 'transcribe', input: { audio: 'AAAA', mimeType: 'video/mp4' } }), ENV, deps(fetchImpl))).status).toBe(400);
-    expect((await handleAIRequest(post({ task: 'chat', input: { question: 'x'.repeat(30_000), history: [], data: data() } }), ENV, deps(fetchImpl))).status).toBe(413);
+    expect((await handleAIRequest(post({ task: 'chat', input: { question: 'x'.repeat(110_000), history: [], data: data() } }), ENV, deps(fetchImpl))).status).toBe(413);
   });
 
   it('speaks with the speech model and returns WAV', async () => {

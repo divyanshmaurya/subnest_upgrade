@@ -5,6 +5,9 @@
 
 import { useCallback, useMemo } from 'react';
 import type { Building } from '../../shared/records/types';
+import { chatBuildingQuery, matchesBuildingQuery, queryChips } from '../../shared/buildingQuery';
+import { sameOwnerBuildings } from '../../shared/sameOwner';
+import { useQueryFacts } from './PlainSearch';
 import type { AskBuilding, AskRecords } from '../../shared/recordsAskTools';
 import { buildAddressIndex, searchBuildings } from '../../shared/addressMatch';
 import { screenConversion } from '../../shared/conversionScreen';
@@ -52,15 +55,31 @@ function digestOf(b: Building, data: RecordsData, target: TargetRow | undefined)
     owner: isEntityName(b.owner) ? b.owner : null,
     occupancy: rep ? { pct: Math.round(rep.occupancy!), year: rep.year } : null,
     lastSale: deed ? { date: deed.documentDate ?? deed.recordedOn, amount: deed.amount } : null,
-    lastMortgage: mort ? { date: mort.documentDate ?? mort.recordedOn, amount: mort.amount } : null,
+    lastMortgage: mort ? { date: mort.documentDate ?? mort.recordedOn, amount: mort.amount, lender: mort.party2.find(isEntityName) ?? null } : null,
     securitizedLoan: loan ? { balance: loan.balance, rate: loan.rate, maturity: loan.maturity, status: loan.paymentStatusLabel } : null,
     conversion: conv ? { eligible: conv.eligible, score: conv.score } : null,
     target: target ? { score: target.score, signals: target.signals.map((s) => `${s.label}: ${s.detail.replace(/[.\s]+$/, '')}`), names: target.signals.map((s) => s.label) } : null,
   };
 }
 
-/** Returns a function that builds the digest for one question, or undefined before the records load. */
-export function useAskRecords(): (question: string) => AskRecords | undefined {
+/** The digest plus what only a named building needs: open violations and the owner's other buildings. */
+function detailOf(b: Building, data: RecordsData, target: TargetRow | undefined): AskBuilding {
+  const v = data.violationsByBbl.get(b.bbl);
+  // An owner that is not an entity is never shown, so it is not matched either.
+  const same = isEntityName(b.owner) ? sameOwnerBuildings(b, data.buildings, data.docsByBbl, 200) : [];
+  return {
+    ...digestOf(b, data, target),
+    violations: v ? { open: v.open, hazardous: v.openClass1, balanceDue: v.balanceDue, latest: v.latest } : null,
+    sameOwner: { count: same.length, buildings: same.slice(0, 6).map((s) => ({ address: s.building.address, assetClass: ASSET_TEXT(s.building), grossSf: s.building.grossSf })) },
+  };
+}
+
+/**
+ * Returns a function that builds the digest for one question, or undefined before the records
+ * load. `earlier` is what the user asked before, newest first, so "who lent on it?" still finds
+ * the building.
+ */
+export function useAskRecords(): (question: string, earlier?: string[]) => AskRecords | undefined {
   const rec = useRecords();
   const { data } = useRecordsData();
   const d = data ?? EMPTY;
@@ -68,6 +87,8 @@ export function useAskRecords(): (question: string) => AskRecords | undefined {
   const { watched } = useWatchlist();
   const portfolio = usePortfolioOptional();
   const index = useMemo(() => buildAddressIndex(d.buildings), [d.buildings]);
+  const facts = useQueryFacts(d);
+  const areas = useMemo(() => [...new Set(d.buildings.map((b) => b.submarket).filter((s): s is string => !!s))], [d.buildings]);
   const targetBy = useMemo(() => new Map(result.ranked.map((t) => [t.bbl, t])), [result]);
 
   const base = useMemo(() => {
@@ -106,10 +127,10 @@ export function useAskRecords(): (question: string) => AskRecords | undefined {
   }, [data, result, targetBy, portfolio]);
 
   return useCallback(
-    (question: string) => {
+    (question: string, earlier: string[] = []) => {
       if (!data || !base) return undefined;
       const bbls: string[] = [];
-      for (const a of addressesIn(question)) {
+      for (const a of [question, ...earlier.slice(0, 3)].flatMap(addressesIn)) {
         const hit = searchBuildings(index, a, 1)[0];
         if (hit && hit.score >= 0.6) bbls.push(hit.bbl);
       }
@@ -120,11 +141,31 @@ export function useAskRecords(): (question: string) => AskRecords | undefined {
         .map((bbl) => data.byBbl.get(bbl))
         .filter((b): b is Building => !!b)
         .slice(0, 8)
-        .map((b) => digestOf(b, data, targetBy.get(b.bbl)));
+        .map((b) => detailOf(b, data, targetBy.get(b.bbl)));
+      const query = chatBuildingQuery(question, earlier[0] ?? null, { submarkets: areas });
+      let search: AskRecords['search'] = null;
+      if (query) {
+        const today = new Date().toISOString().slice(0, 10);
+        const hits = data.buildings.filter((b) =>
+          matchesBuildingQuery(
+            facts(b, new Set(targetBy.get(b.bbl)?.signals.map((s) => s.key) ?? []), query.conversionEligible == null ? null : b.assetClass === 'office' && screenConversion(b).eligible),
+            query,
+            today,
+          ),
+        );
+        search = {
+          filters: queryChips(query).map((c) => c.label),
+          buyBoxOnly: query.signals.length > 0,
+          count: hits.length,
+          totalSf: hits.reduce((n, b) => n + (b.grossSf ?? 0), 0),
+          buildings: hits.sort((x, y) => (y.grossSf ?? 0) - (x.grossSf ?? 0)).slice(0, 10).map((b) => digestOf(b, data, targetBy.get(b.bbl))),
+        };
+      }
       return {
         checkedAt: rec.manifest?.generatedAt ?? null,
         buildingCount: data.buildings.length,
         named,
+        search,
         topTargets: base.topTargets,
         targetFunnel: { total: result.funnel.total, inBox: result.funnel.inBox, withSignal: result.funnel.withSignal },
         conversions: base.conversions,
@@ -133,6 +174,6 @@ export function useAskRecords(): (question: string) => AskRecords | undefined {
         portfolio: base.portfolio,
       };
     },
-    [data, base, index, watched, targetBy, result, rec.manifest],
+    [data, base, index, watched, targetBy, result, rec.manifest, facts, areas],
   );
 }

@@ -7,13 +7,17 @@ import { ASK_TOOL_DECLARATIONS, describeAskData, runAskTool, type AskData, type 
 import { dedupeSources } from '../shared/askScript.js';
 import { checkNumbersGrounded } from '../shared/grounding.js';
 import type { AskAnswer, SourceRef, ToolCallTrace } from '../shared/types.js';
-import { generate, type GeminiContent, type GeminiPart } from './gemini.js';
+import { generateWithFallback, isModelFailure, type GeminiContent, type GeminiPart } from './gemini.js';
 import { ASK_SYSTEM, CHAT_SYSTEM, CHAT_VOICE_RULES } from './prompts.js';
-import { TaskInputError, TaskOutputError, type TaskContext } from './tasks.js';
+import { modelsOf, TaskInputError, TaskOutputError, type TaskContext } from './tasks.js';
 
 /** Model turns allowed per question (each may call several tools). */
 export const MAX_ASK_ROUNDS = 5;
 const MAX_CALLS_PER_ROUND = 6;
+/** One model's time limit for one step of an answer. */
+export const ATTEMPT_MS = 9_000;
+/** Chat never fails on an odd reply: it asks for the question again. */
+export const REPHRASE = 'I could not put together an answer to that. Could you say it another way, or ask about one building or one topic?';
 const MAX_QUESTION_CHARS = 600;
 
 type Obj = Record<string, unknown>;
@@ -68,15 +72,26 @@ export function runChat(input: unknown, ctx: TaskContext): Promise<AskAnswer> {
 
 async function runToolLoop(input: unknown, ctx: TaskContext, opt: LoopOptions): Promise<AskAnswer> {
   const ask = parseAskInput(input, opt.maxTurns);
+  const pin: { model?: string } = {};
+  try {
+    return await answerOnce(ask, ctx, opt, pin);
+  } catch (err) {
+    // A model that fails after its tool calls cannot hand over: the thought signatures in the
+    // conversation are its own. Start the question again; the failed model is now last in line.
+    if (!pin.model || ctx.signal.aborted || !isModelFailure(err)) throw err;
+    return answerOnce(ask, ctx, opt, {});
+  }
+}
+
+async function answerOnce(ask: AskInput, ctx: TaskContext, opt: LoopOptions, pin: { model?: string }): Promise<AskAnswer> {
   const contents: GeminiContent[] = [{ role: 'user', parts: [{ text: userPrompt(ask) }] }];
   const sources: SourceRef[] = [];
   const toolCalls: ToolCallTrace[] = [];
   const results: unknown[] = [];
 
   for (let round = 0; round < MAX_ASK_ROUNDS; round++) {
-    const r = await generate({
+    const r = await generateWithFallback({
       apiKey: ctx.apiKey,
-      model: ctx.model,
       system: opt.system,
       contents,
       tools: ASK_TOOL_DECLARATIONS,
@@ -85,11 +100,13 @@ async function runToolLoop(input: unknown, ctx: TaskContext, opt: LoopOptions): 
       signal: ctx.signal,
       fetchImpl: ctx.fetchImpl,
       baseUrl: ctx.baseUrl,
-    });
+    }, { models: pin.model ? [pin.model] : modelsOf(ctx), attemptMs: ATTEMPT_MS });
+    pin.model = r.model;
 
     if (r.functionCalls.length === 0) {
-      if (r.finishReason === 'MAX_TOKENS') throw new TaskOutputError('The answer hit the output limit');
       const answer = r.text.trim();
+      if (!answer && !opt.requireTools) return rephrase(toolCalls);
+      if (r.finishReason === 'MAX_TOKENS') throw new TaskOutputError('The answer hit the output limit');
       if (!answer) throw new TaskOutputError('Empty answer');
       // An answer with no tool call cannot be grounded in the data, unless it says the data lacks it.
       const declined = /doesn['’]t contain|does not contain|no offering memo|not in the (app'?s )?data/i.test(answer);
@@ -114,5 +131,8 @@ async function runToolLoop(input: unknown, ctx: TaskContext, opt: LoopOptions): 
     });
     contents.push({ role: 'user', parts: responses });
   }
+  if (!opt.requireTools) return rephrase(toolCalls);
   throw new TaskOutputError('Too many tool calls');
 }
+
+const rephrase = (toolCalls: ToolCallTrace[]): AskAnswer => ({ answer: REPHRASE, answered: false, sources: [], toolCalls, grounding: { checked: 0, ungrounded: [] } });

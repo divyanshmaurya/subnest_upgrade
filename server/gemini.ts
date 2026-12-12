@@ -139,6 +139,54 @@ export async function generate(req: GeminiRequest): Promise<GeminiResult> {
   };
 }
 
+// ------------------------------------------------------------------ model fallback
+
+/** A model that just failed goes to the back of the list for this long. */
+export const COOL_DOWN_MS = 120_000;
+const coolUntil = new Map<string, number>();
+
+/** Tests only. */
+export function __resetCoolDown() {
+  coolUntil.clear();
+}
+
+/** The models to try, in order: any that failed in the last two minutes go last. */
+export function modelOrder(models: string[], now = Date.now()): string[] {
+  const list = [...new Set(models.filter(Boolean))];
+  const cool = (m: string) => (coolUntil.get(m) ?? 0) > now;
+  return [...list.filter((m) => !cool(m)), ...list.filter(cool)];
+}
+
+/** Worth trying another model: overloaded, over quota, slow, retired, unreachable or an empty reply. */
+export function isModelFailure(err: unknown): boolean {
+  if (err instanceof GeminiError) return err.status === 429 || err.status === 404 || err.status >= 500;
+  return err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError' || err instanceof TypeError);
+}
+
+/**
+ * generate() across a list of models. Each attempt may have its own time limit, so one slow
+ * model cannot use up the whole request. Throws the first error when every model fails.
+ */
+export async function generateWithFallback(
+  req: Omit<GeminiRequest, 'model'>,
+  opt: { models: string[]; attemptMs?: number },
+): Promise<GeminiResult & { model: string }> {
+  let first: unknown;
+  for (const model of modelOrder(opt.models)) {
+    const limit = opt.attemptMs ? AbortSignal.timeout(opt.attemptMs) : null;
+    const signal = limit ? (req.signal ? AbortSignal.any([req.signal, limit]) : limit) : req.signal;
+    try {
+      return { ...(await generate({ ...req, model, signal })), model };
+    } catch (err) {
+      first ??= err;
+      if (req.signal?.aborted || !isModelFailure(err)) throw err;
+      coolUntil.set(model, Date.now() + COOL_DOWN_MS);
+    }
+  }
+  if (first instanceof Error && !(first instanceof GeminiError) && /Abort|Timeout/.test(first.name)) throw new GeminiError('The model took too long', 503, 'TIMEOUT');
+  throw first ?? new GeminiError('No model configured', 503, 'NO_MODEL');
+}
+
 /** Parse a JSON answer, tolerating a ```json fence. */
 export function parseJsonText(text: string): unknown {
   const t = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
