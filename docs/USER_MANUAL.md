@@ -256,7 +256,7 @@ Every extraction, edit, approval, stage change, export and team change is record
 Click the bubble at the bottom right. You can type or use voice. The Assistant answers from the public record and your workspace through tools: find a building (with its lender, open violations and other buildings under the same owner name), count and list buildings that match a description, top targets, conversion candidates, loans coming due, portfolio summary, pipeline, Deal Desk and leasing.
 
 - Every number in an answer comes from a tool result and is checked against it before it is shown. **Data used** under each answer lists the sources.
-- **Voice** is a live conversation: press the microphone and talk. You can interrupt at any time by speaking or by tapping the circle.
+- **Voice** is a live conversation: click the microphone and talk; it listens from the click. Your words and the reply appear in the chat as they are spoken. Interrupt by speaking or with **Skip**; click the red button to stop.
 - Short follow-ups work: "what about Midtown?" keeps the filters of the question before it.
 - If an answer fails, press **Try again** under it.
 - When the AI is limited, the Assistant still answers building, target, conversion, loan and portfolio questions from built-in answers, marked **Built-in answer**.

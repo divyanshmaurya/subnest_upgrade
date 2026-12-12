@@ -17,6 +17,8 @@ export interface LiveCallbacks {
   onLevel(level: number): void;
   /** What has been heard so far in this turn. */
   onHeard(text: string): void;
+  /** The reply's words so far in this turn. */
+  onReply(text: string): void;
   /** Runs one data lookup and returns its result. `heard` is what the user has said this turn. */
   onTool(name: string, args: Record<string, unknown>, heard: string): unknown;
   onTurn(turn: LiveTurn): void;
@@ -101,18 +103,13 @@ function parse(data: unknown): ServerMessage | null {
 }
 
 /** Call after a click (audio needs one). Rejects if the microphone or the connection fails. */
-export async function startLiveVoice(getToken: () => Promise<LiveToken>, cb: LiveCallbacks): Promise<LiveSession> {
+export async function startLiveVoice(getToken: () => Promise<LiveToken>, cb: LiveCallbacks, cancel?: AbortSignal): Promise<LiveSession> {
   const ctx = unlockAudio();
   if (!ctx) throw new Error('Audio is not supported in this browser');
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-  let ws: WebSocket;
-  try {
-    ws = await connect(await getToken());
-    if (ctx.state === 'suspended') await ctx.resume();
-  } catch (e) {
-    stream.getTracks().forEach((t) => t.stop());
-    throw e;
-  }
+  // The microphone is on from here. What is said while the connection opens is kept and sent first.
+  let ws: WebSocket | null = null;
+  const early: string[] = [];
 
   let ended = false;
   let heard = '';
@@ -164,9 +161,11 @@ export async function startLiveVoice(getToken: () => Promise<LiveToken>, cb: Liv
   mute.connect(ctx.destination);
   const mimeType = `audio/pcm;rate=${ctx.sampleRate}`;
   proc.onaudioprocess = (e) => {
-    if (ended || ws.readyState !== WebSocket.OPEN) return;
+    if (ended) return;
     const data = e.inputBuffer.getChannelData(0);
-    ws.send(JSON.stringify({ realtimeInput: { audio: { data: pcm16Base64(data), mimeType } } }));
+    const chunk = JSON.stringify({ realtimeInput: { audio: { data: pcm16Base64(data), mimeType } } });
+    if (!ws) early.push(chunk);
+    else if (ws.readyState === WebSocket.OPEN) ws.send(chunk);
     const now = performance.now();
     if (now - lastLevelAt < 90) return;
     lastLevelAt = now;
@@ -182,24 +181,50 @@ export async function startLiveVoice(getToken: () => Promise<LiveToken>, cb: Liv
     if (turn.user || turn.reply) cb.onTurn(turn);
   };
 
-  const end = (reason: string | null) => {
-    if (ended) return;
-    ended = true;
+  const micOff = () => {
     proc.onaudioprocess = null;
     source.disconnect();
     proc.disconnect();
     mute.disconnect();
     stream.getTracks().forEach((t) => t.stop());
+  };
+
+  try {
+    if (ctx.state === 'suspended') await ctx.resume();
+    cb.onState('listening');
+    // Stopping while it connects turns the microphone off at once, and drops the socket if it still opens.
+    const opening = getToken().then(connect);
+    const cancelled = new Promise<never>((_, reject) => {
+      const stop = () => {
+        opening.then((w) => w.close(), () => {});
+        reject(new Error('Cancelled'));
+      };
+      if (cancel?.aborted) stop();
+      else cancel?.addEventListener('abort', stop, { once: true });
+    });
+    ws = await Promise.race([opening, cancelled]);
+  } catch (e) {
+    ended = true;
+    micOff();
+    throw e;
+  }
+  const socket = ws;
+  for (const chunk of early.splice(0)) socket.send(chunk);
+
+  const end = (reason: string | null) => {
+    if (ended) return;
+    ended = true;
+    micOff();
     silence();
-    ws.onclose = ws.onerror = ws.onmessage = null;
-    ws.close();
+    socket.onclose = socket.onerror = socket.onmessage = null;
+    socket.close();
     flush();
     cb.onEnd(reason);
   };
 
-  ws.onerror = () => end('The voice connection was lost. Tap the microphone to carry on.');
-  ws.onclose = () => end('The voice conversation ended. Tap the microphone to carry on.');
-  ws.onmessage = (e) => {
+  socket.onerror = () => end('The voice connection was lost. Tap the microphone to carry on.');
+  socket.onclose = () => end('The voice conversation ended. Tap the microphone to carry on.');
+  socket.onmessage = (e) => {
     const msg = parse(e.data);
     if (!msg || ended) return;
     if (msg.toolCall?.functionCalls?.length) {
@@ -213,7 +238,7 @@ export async function startLiveVoice(getToken: () => Promise<LiveToken>, cb: Liv
         }
         return { id: c.id, name: c.name, response: { result } };
       });
-      ws.send(JSON.stringify({ toolResponse: { functionResponses } }));
+      socket.send(JSON.stringify({ toolResponse: { functionResponses } }));
     }
     const sc = msg.serverContent;
     if (!sc) return;
@@ -221,7 +246,10 @@ export async function startLiveVoice(getToken: () => Promise<LiveToken>, cb: Liv
       heard += sc.inputTranscription.text;
       cb.onHeard(heard);
     }
-    if (sc.outputTranscription?.text) reply += sc.outputTranscription.text;
+    if (sc.outputTranscription?.text) {
+      reply += sc.outputTranscription.text;
+      cb.onReply(reply);
+    }
     for (const part of sc.modelTurn?.parts ?? []) {
       if (!part.inlineData?.data || muted) continue;
       replyDone = false;
@@ -241,7 +269,6 @@ export async function startLiveVoice(getToken: () => Promise<LiveToken>, cb: Liv
     }
   };
 
-  cb.onState('listening');
   return {
     stop: () => end(null),
     interrupt: () => {

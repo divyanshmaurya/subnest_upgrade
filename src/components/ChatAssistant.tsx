@@ -61,7 +61,7 @@ const PHASE_LABEL: Record<Phase, string> = {
   listening: 'Listening…',
   transcribing: 'Got it, reading what you said…',
   thinking: 'Checking the data…',
-  speaking: 'Speaking. Tap to interrupt.',
+  speaking: 'Speaking…',
 };
 
 function Glyph({ name, className = 'size-4' }: { name: 'chat' | 'mic' | 'send' | 'close' | 'speaker' | 'stop' | 'wave'; className?: string }) {
@@ -126,29 +126,6 @@ function RetryButton({ m, disabled, onRetry }: { m: Msg; disabled: boolean; onRe
   );
 }
 
-function Orb({ phase, level, onTap }: { phase: Phase; level: number; onTap: () => void }) {
-  const scale = phase === 'listening' ? 1 + level * 0.45 : 1;
-  const tone =
-    phase === 'listening' ? 'bg-brass-500' : phase === 'speaking' ? 'bg-ink-700' : phase === 'off' ? 'bg-slate-300' : 'bg-ink-500';
-  return (
-    <button
-      type="button"
-      onClick={onTap}
-      aria-label={phase === 'speaking' ? 'Interrupt and speak' : phase === 'listening' ? 'Done speaking' : 'Voice status'}
-      className="relative grid size-28 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink-600"
-    >
-      <span
-        className={cx('absolute inset-0 rounded-full opacity-20 transition-transform duration-100', tone, (phase === 'thinking' || phase === 'transcribing' || phase === 'starting') && 'animate-pulse')}
-        style={{ transform: `scale(${scale * 1.18})` }}
-      />
-      <span className={cx('absolute inset-3 rounded-full opacity-35 transition-transform duration-100', tone)} style={{ transform: `scale(${scale})` }} />
-      <span className={cx('relative grid size-16 place-items-center rounded-full text-white shadow-lg', tone)}>
-        {phase === 'speaking' ? <Glyph name="wave" className="size-7" /> : phase === 'thinking' || phase === 'transcribing' ? <Spinner className="size-6" /> : <Glyph name="mic" className="size-7" />}
-      </span>
-    </button>
-  );
-}
-
 export function ChatAssistant() {
   const ai = useAIMode();
   const ws = useWorkspace();
@@ -169,10 +146,8 @@ export function ChatAssistant() {
   const [phase, setPhase] = useState<Phase>('off');
   const [level, setLevel] = useState(0);
   const [interim, setInterim] = useState('');
+  const [interimReply, setInterimReply] = useState('');
   const [voiceError, setVoiceError] = useState<string | null>(null);
-  const [speakReplies, setSpeakReplies] = useState(true);
-  const speakRef = useRef(true);
-  speakRef.current = speakReplies;
   const nextId = useRef(1);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -183,6 +158,7 @@ export function ChatAssistant() {
   const stopCurrent = useRef<(() => void) | null>(null);
   const playing = useRef<Playback | null>(null);
   const liveVoice = useRef<LiveSession | null>(null);
+  const opening = useRef<AbortController | null>(null);
   const analyzed = useRef(false);
 
   const live = ai.isLive;
@@ -198,7 +174,7 @@ export function ChatAssistant() {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [msgs, interim, open]);
+  }, [msgs, interim, interimReply, open]);
 
   const buildInput = useCallback(
     (question: string, voice: boolean) => {
@@ -297,6 +273,8 @@ export function ChatAssistant() {
 
   const endVoice = useCallback(() => {
     session.current++;
+    opening.current?.abort();
+    opening.current = null;
     liveVoice.current?.stop();
     liveVoice.current = null;
     stopCurrent.current?.();
@@ -306,6 +284,7 @@ export function ChatAssistant() {
     setPhase('off');
     setLevel(0);
     setInterim('');
+    setInterimReply('');
   }, []);
 
   /** Listen for one utterance and return the words (empty string if nothing was said). */
@@ -368,7 +347,7 @@ export function ChatAssistant() {
         setPhase('thinking');
         const reply = await send(words, 'voice');
         if (sid !== session.current) return;
-        if (reply && speakRef.current) {
+        if (reply) {
           setPhase('speaking');
           await speak(reply, sid);
         }
@@ -395,6 +374,8 @@ export function ChatAssistant() {
     let toolCalls: ToolCallTrace[] = [];
     let results: unknown[] = [];
     const now = () => sid === session.current;
+    const ctrl = new AbortController();
+    opening.current = ctrl;
     try {
       const s = await startLiveVoice(
         async () => {
@@ -407,6 +388,7 @@ export function ChatAssistant() {
           onState: (p) => now() && setPhase(p),
           onLevel: (v) => now() && setLevel(v),
           onHeard: (t) => now() && setInterim(t),
+          onReply: (t) => now() && setInterimReply(t),
           onTool: (name, args, heard) => {
             // The tool gets the same data the typed chat would send for these words.
             const words = [args.address, args.filters].filter((x): x is string => typeof x === 'string' && !!x.trim()).join(' ');
@@ -418,6 +400,7 @@ export function ChatAssistant() {
           },
           onTurn: ({ user, reply }) => {
             setInterim('');
+            setInterimReply('');
             const add: Msg[] = [];
             if (user) add.push({ id: nextId.current++, role: 'user', text: user, via: 'voice' });
             if (reply)
@@ -443,7 +426,9 @@ export function ChatAssistant() {
             endVoice();
           },
         },
+        ctrl.signal,
       );
+      opening.current = null;
       if (!now()) {
         s.stop();
         return true;
@@ -461,15 +446,13 @@ export function ChatAssistant() {
     }
   };
 
-  /** Tapping the orb: while speaking, interrupt and listen; while listening, finish the turn. */
-  const onOrb = () => {
+  /** Cuts a spoken reply short and goes back to listening. */
+  const interrupt = () => {
     if (liveVoice.current) {
       if (phase === 'speaking') liveVoice.current.interrupt();
     } else if (phase === 'speaking') {
       stopCurrent.current?.();
       playing.current?.stop();
-    } else if (phase === 'listening') {
-      stopCurrent.current?.();
     }
   };
 
@@ -498,7 +481,6 @@ export function ChatAssistant() {
     }
   };
 
-  const voiceEngine = liveVoice.current ? 'Live conversation. Talk at any time to interrupt.' : live ? 'Gemini voice' : 'Browser voice (AI unavailable)';
 
   if (!open) {
     return (
@@ -622,43 +604,48 @@ export function ChatAssistant() {
           )}
           {interim && (
             <div className="flex justify-end">
-              <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-ink-100 px-3.5 py-2 text-[13.5px] text-ink-800 italic">{interim}</div>
+              <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-ink-800/85 px-3.5 py-2 text-[13.5px] text-white">
+                <Glyph name="mic" className="mr-1 -mt-0.5 inline size-3.5 text-ink-200" />
+                {interim}
+              </div>
+            </div>
+          )}
+          {interimReply && (
+            <div className="max-w-[92%]">
+              <div className="rounded-2xl rounded-tl-sm bg-white px-3.5 py-2 text-[13.5px] leading-relaxed text-slate-800 ring-1 ring-slate-200">{interimReply}</div>
             </div>
           )}
           <div ref={endRef} />
         </div>
       </div>
 
-      {voiceOn ? (
-        <div className="border-t border-slate-200 bg-white px-4 pt-4 pb-4">
-          <div className="flex flex-col items-center gap-2">
-            <Orb phase={phase} level={level} onTap={onOrb} />
-            <div className="text-[13px] font-medium text-slate-700" role="status">
-              {PHASE_LABEL[phase]}
-            </div>
-            <div className="text-[11.5px] text-slate-500">{voiceEngine}</div>
-          </div>
-          <div className="mt-3 flex items-center justify-between gap-2">
-            {liveVoice.current ? (
-              <span />
-            ) : (
-              <label className="flex items-center gap-2 text-[12.5px] text-slate-600">
-                <input type="checkbox" checked={speakReplies} onChange={(e) => setSpeakReplies(e.target.checked)} className="size-4 accent-ink-700" />
-                Speak replies
-              </label>
-            )}
-            <button
-              type="button"
-              onClick={endVoice}
-              className="inline-flex h-9 items-center gap-2 rounded-full bg-red-600 px-4 text-[13px] font-semibold text-white hover:bg-red-700"
-            >
-              <Glyph name="stop" className="size-3.5" /> End voice chat
-            </button>
-          </div>
-        </div>
-      ) : (
         <form onSubmit={submit} className="border-t border-slate-200 bg-white p-3">
           {voiceError && <p className="mb-2 rounded-md bg-amber-50 px-2.5 py-1.5 text-[12px] text-amber-900 ring-1 ring-amber-200">{voiceError}</p>}
+          {voiceOn && (
+            <div className="mb-2 flex h-7 items-center gap-2 text-[12.5px] text-slate-600">
+              {phase === 'thinking' || phase === 'transcribing' || phase === 'starting' ? (
+                <Spinner className="size-3.5" />
+              ) : (
+                <span className="flex h-4 items-center gap-0.5" aria-hidden="true">
+                  {[0.6, 1, 0.75, 0.45].map((k, i) => (
+                    <span
+                      key={i}
+                      className={cx('w-0.5 rounded-full transition-[height] duration-100', phase === 'speaking' ? 'animate-pulse bg-ink-600' : 'bg-brass-500')}
+                      style={{ height: phase === 'speaking' ? 12 * k : 4 + 12 * Math.min(1, level * 1.6) * k }}
+                    />
+                  ))}
+                </span>
+              )}
+              <span role="status" className="font-medium">
+                {PHASE_LABEL[phase]}
+              </span>
+              {phase === 'speaking' && (
+                <button type="button" onClick={interrupt} className="font-semibold text-ink-700 underline-offset-2 hover:underline">
+                  Skip
+                </button>
+              )}
+            </div>
+          )}
           <div className="flex items-end gap-2">
             <label htmlFor="assistant-input" className="sr-only">
               Message the assistant
@@ -676,13 +663,17 @@ export function ChatAssistant() {
             />
             <button
               type="button"
-              onClick={startVoice}
-              disabled={pending}
-              className="grid size-10 place-items-center rounded-xl bg-brass-50 text-brass-700 ring-1 ring-brass-200 transition-colors ring-inset hover:bg-brass-100 disabled:opacity-50"
-              aria-label="Start voice chat"
-              title="Voice chat"
+              onClick={voiceOn ? endVoice : startVoice}
+              disabled={pending && !voiceOn}
+              aria-pressed={voiceOn}
+              className={cx(
+                'grid size-10 place-items-center rounded-xl transition-colors disabled:opacity-50',
+                voiceOn ? 'bg-red-600 text-white hover:bg-red-700' : 'bg-brass-50 text-brass-700 ring-1 ring-brass-200 ring-inset hover:bg-brass-100',
+              )}
+              aria-label={voiceOn ? 'Stop voice chat' : 'Start voice chat'}
+              title={voiceOn ? 'Stop voice chat' : 'Talk to the assistant'}
             >
-              <Glyph name="mic" className="size-5" />
+              <Glyph name={voiceOn ? 'stop' : 'mic'} className="size-5" />
             </button>
             <button
               type="submit"
@@ -695,7 +686,6 @@ export function ChatAssistant() {
           </div>
           <p className="mt-1.5 text-[11px] text-slate-400">Answers come from the public record and your workspace through tested calculators. Not investment advice.</p>
         </form>
-      )}
     </section>
   );
 }
