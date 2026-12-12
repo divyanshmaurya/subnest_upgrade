@@ -84,6 +84,8 @@ describe('voice tasks', () => {
     expect(sent.generationConfig.responseModalities).toEqual(['AUDIO']);
     expect(sent.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe('Sulafat');
     expect(sent.systemInstruction).toBeUndefined();
+    // Anything else in the text would be read out.
+    expect(sent.contents[0].parts).toEqual([{ text: 'Hello there' }]);
     const wav = Buffer.from((r.body.data as { audio: string }).audio, 'base64');
     expect(wav.subarray(0, 4).toString('ascii')).toBe('RIFF');
     expect(wav.readUInt32LE(24)).toBe(24_000);
