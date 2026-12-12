@@ -45,7 +45,13 @@ export function lenderKey(name: string): string {
  * @param threshold the snapshot's minimum mortgage amount, stated in the note (e.g. 5_000_000).
  */
 export function lenderActivity(docs: RecordedDocument[], threshold: number | null = null): LenderActivity {
-  const morts = docs.filter((d) => d.docClass === 'mortgage' && d.amount != null && d.amount > 0);
+  // The snapshot has one row per document and lot. A mortgage over several lots is one loan.
+  const seen = new Set<string>();
+  const morts = docs.filter((d) => {
+    if (d.docClass !== 'mortgage' || d.amount == null || d.amount <= 0 || seen.has(d.id)) return false;
+    seen.add(d.id);
+    return true;
+  });
   const cells = new Map<string, { name: string; year: number; amounts: number[]; ids: string[] }>();
   let from: string | null = null;
   let to: string | null = null;
@@ -91,6 +97,6 @@ export function lenderActivity(docs: RecordedDocument[], threshold: number | nul
   const thr = threshold != null ? `$${threshold.toLocaleString('en-US')} or more` : 'above the snapshot threshold';
   const range = from && to ? `recorded ${from} to ${to}` : 'no dated mortgages';
   const note =
-    `Mortgages ${thr} in the city-records snapshot, ${range}. Lender is the name as recorded; one lender can appear under several recorded names, and co-lenders on one document are each counted with the full amount.`;
+    `Mortgages ${thr} in the city-records snapshot, ${range}. Lender is the name as recorded; one lender can appear under several recorded names, and co-lenders on one document are each counted with the full amount. A mortgage over several buildings is counted once.`;
   return { lenders, from, to, mortgages: morts.length, note };
 }

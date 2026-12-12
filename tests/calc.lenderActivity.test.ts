@@ -38,6 +38,12 @@ describe('lenderActivity', () => {
     expect(r.note).toContain('2024-02-01 to 2025-03-01');
     expect(r.note).toContain('several recorded names');
   });
+  it('counts a mortgage over several lots once', () => {
+    const one = d('8', 'mortgage', '2024-01-01', 40_000_000, ['Lender E']);
+    const x = lenderActivity([one, { ...one, bbl: '1000000002' }, { ...one, bbl: '1000000003' }]);
+    expect(x.mortgages).toBe(1);
+    expect(x.lenders[0]).toMatchObject({ count: 1, total: 40_000_000, median: 40_000_000 });
+  });
   it('sorts by total', () => {
     expect(r.lenders[0].lender).toBe('LENDER A NA');
   });

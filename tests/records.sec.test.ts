@@ -102,6 +102,15 @@ describe('indexes, feed and queue (synthetic lines)', () => {
     expect(cursor.queue).toEqual([]);
   });
 
+  it('reads a full quarterly index (hundreds of thousands of rows) without overflowing the stack', async () => {
+    const big = Array.from({ length: 300_000 }, (_, i) => `10-D             Example Company ${i}  ${1_000_000 + i}     2099-11-14  edgar/data/1/0009999999-99-000002.txt`).join('\n');
+    const raw = await secAdapter.fetch(
+      { sec: { getText: async () => big, getJson: async () => ({}) }, cursor: null, now: () => new Date('2099-11-20T12:00:00Z'), deadline: Date.now() + 600_000, buildings: async () => [], log: () => {} } as never,
+      {} as never,
+    );
+    expect(raw.cursor.phase).toBe('daily');
+  });
+
   it('recognizes trust names and NYC properties', () => {
     expect(looksLikeCmbsTrust('Example Commercial Mortgage Trust 2099-X1')).toBe(true);
     expect(looksLikeCmbsTrust('Example Auto Receivables Trust 2099-A')).toBe(false);

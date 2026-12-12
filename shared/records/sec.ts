@@ -318,7 +318,8 @@ async function runSec(ctx: AdapterContext): Promise<SecRaw> {
     const errors: string[] = [];
     for (const p of [prev, { year, q }]) {
       try {
-        all.push(...parseFormIndex(await sec.getText(`${SEC_BASE}/Archives/edgar/full-index/${p.year}/QTR${p.q}/form.idx`)));
+        // A quarterly index has hundreds of thousands of rows, too many to pass as arguments to push().
+        for (const f of parseFormIndex(await sec.getText(`${SEC_BASE}/Archives/edgar/full-index/${p.year}/QTR${p.q}/form.idx`))) all.push(f);
       } catch (err) {
         errors.push(`${p.year} Q${p.q}: ${(err as Error).message.slice(0, 120)}`);
         ctx.log(`sec: quarterly index ${p.year} Q${p.q}: ${(err as Error).message}`);
@@ -338,7 +339,7 @@ async function runSec(ctx: AdapterContext): Promise<SecRaw> {
       if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) {
         const { year, q } = quarterOf(d);
         try {
-          found.push(...parseFormIndex(await sec.getText(`${SEC_BASE}/Archives/edgar/daily-index/${year}/QTR${q}/form.${day.replace(/-/g, '')}.idx`, { attempts: 2 })));
+          for (const f of parseFormIndex(await sec.getText(`${SEC_BASE}/Archives/edgar/daily-index/${year}/QTR${q}/form.${day.replace(/-/g, '')}.idx`, { attempts: 2 }))) found.push(f);
         } catch {
           /* no index that day */
         }

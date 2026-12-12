@@ -8,7 +8,7 @@ import type { Building, RecordedDocument } from './records/types.js';
 
 export const SAME_OWNER_LABEL = 'Matched by recorded name only. Different entities can share a name, and one owner can use many entities.';
 
-const PLACEHOLDER = /^(UNAVAILABLE|NOT AVAILABLE|UNKNOWN|NONE|NA|N A|OWNER|OWNER UNKNOWN)$/;
+const PLACEHOLDER = /^(UNAVAILABLE|NOT AVAILABLE|UNKNOWN|NONE|NA|N A|OWNER|(UNAVAILABLE|UNKNOWN) OWNER|OWNER (UNAVAILABLE|UNKNOWN)|(OWNER )?NAME NOT ON FILE|NOT ON FILE)$/;
 
 /** "125 Park Owner, L.L.C." → "125 PARK OWNER LLC". Null for blanks and placeholders. */
 export function normalizeOwnerName(name: string | null | undefined): string | null {

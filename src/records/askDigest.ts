@@ -66,11 +66,11 @@ function digestOf(b: Building, data: RecordsData, target: TargetRow | undefined)
 function detailOf(b: Building, data: RecordsData, target: TargetRow | undefined): AskBuilding {
   const v = data.violationsByBbl.get(b.bbl);
   // An owner that is not an entity is never shown, so it is not matched either.
-  const same = isEntityName(b.owner) ? sameOwnerBuildings(b, data.buildings, data.docsByBbl, 200) : [];
+  const same = isEntityName(b.owner) ? sameOwnerBuildings(b, data.buildings, data.docsByBbl, 200) : null;
   return {
     ...digestOf(b, data, target),
     violations: v ? { open: v.open, hazardous: v.openClass1, balanceDue: v.balanceDue, latest: v.latest } : null,
-    sameOwner: { count: same.length, buildings: same.slice(0, 6).map((s) => ({ address: s.building.address, assetClass: ASSET_TEXT(s.building), grossSf: s.building.grossSf })) },
+    sameOwner: same ? { count: same.length, buildings: same.slice(0, 6).map((s) => ({ address: s.building.address, assetClass: ASSET_TEXT(s.building), grossSf: s.building.grossSf })) } : undefined,
   };
 }
 

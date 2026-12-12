@@ -20,6 +20,9 @@ describe('normalizeOwnerName', () => {
     expect(normalizeOwnerName('')).toBeNull();
     expect(normalizeOwnerName('UNAVAILABLE OWNER'.split(' ')[0])).toBeNull();
     expect(normalizeOwnerName(null)).toBeNull();
+    // The two placeholders the city record uses.
+    expect(normalizeOwnerName('UNAVAILABLE OWNER')).toBeNull();
+    expect(normalizeOwnerName('NAME NOT ON FILE')).toBeNull();
   });
 });
 
@@ -41,6 +44,11 @@ describe('sameOwnerBuildings', () => {
     ]);
     expect(rows[1].latestMortgage).toMatchObject({ date: '2024-05-02', amount: 25e6 });
     expect(rows[0].latestMortgage).toBeNull();
+  });
+
+  it('never groups buildings whose owner the city does not know', () => {
+    const u = [B('1000000011', 'UNAVAILABLE OWNER'), B('1000000012', 'UNAVAILABLE OWNER')];
+    expect(sameOwnerBuildings(u[0], u, new Map())).toEqual([]);
   });
 
   it('uses the subject deed grantee too, and returns nothing for an unnamed owner', () => {
