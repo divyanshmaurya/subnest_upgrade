@@ -12,6 +12,9 @@ import { TOP_N } from '../../shared/targetSignals';
 import { usePortfolioOptional } from '../state/Portfolio';
 import { useLeasing } from '../state/LeasingState';
 import { fmtMoneyShort } from '../../shared/format';
+import { useAnalytics } from '../records/useAnalytics';
+import { useLater } from '../records/AnalyticsTabs';
+import { recentSellers } from '../../shared/recentSellers';
 
 export interface TodayExtraCard {
   key: string;
@@ -44,6 +47,7 @@ export function Today({ go, extra = [] }: { go: (tab: string, query?: string) =>
       />
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {data ? <RecordCards data={data} changes={changes} go={go} /> : [0, 1].map((i) => <Skeleton key={i} className="h-48" />)}
+        {data && <AnalyticsCards data={data} go={go} />}
         <TodayCard
           title="Waiting for an IC decision"
           count={waiting.length}
@@ -62,6 +66,42 @@ export function Today({ go, extra = [] }: { go: (tab: string, query?: string) =>
         ))}
       </div>
     </div>
+  );
+}
+
+/** The call list and recent sellers, worked out after the page paints. */
+function AnalyticsCards({ data, go }: { data: RecordsData; go: (tab: string, query?: string) => void }) {
+  const an = useAnalytics(data);
+  const calls = useLater(() => an.callList(), [an]);
+  const sellers = useLater(() => recentSellers(data.documents, data.byBbl, an.owners(), an.today), [data, an]);
+  const open45 = sellers?.rows.filter((r) => r.daysToIdentify >= 0) ?? [];
+  return (
+    <>
+      <TodayCard
+        title="Call list"
+        count={calls ? calls.length : null}
+        items={(calls ?? []).slice(0, 3).map((f) => (
+          <button key={f.bbl} type="button" className="text-left hover:underline" onClick={() => go('market', `tab=alerts&bbl=${f.bbl}`)}>
+            <b>{f.building.address}</b> · {f.alerts.map((a) => a.label.toLowerCase()).join(', ')}
+            {f.debt && f.appraisal.value != null ? ` · ${fmtMoneyShort(f.appraisal.value)} vs ${fmtMoneyShort(f.debt.amount)} debt` : ''}
+          </button>
+        ))}
+        empty={calls ? 'No building has an alert.' : 'Working out appraisals…'}
+        link={{ label: 'Open the call list', onClick: () => go('market', 'tab=alerts') }}
+      />
+      <TodayCard
+        title="Sellers inside day 45"
+        count={sellers ? open45.length : null}
+        items={open45.slice(0, 3).map((r) => (
+          <button key={r.ref} type="button" className="text-left hover:underline" onClick={() => go('market', 'tab=sellers')}>
+            <b>{r.sellers[0]}</b> sold {r.addresses[0]}
+            {r.amount ? ` for ${fmtMoneyShort(r.amount)}` : ''} · day 45 is {fmtDate(r.identifyBy)}
+          </button>
+        ))}
+        empty={sellers ? 'No company sale of $10M+ in the last 45 days.' : 'Loading…'}
+        link={{ label: 'Open recent sellers', onClick: () => go('market', 'tab=sellers') }}
+      />
+    </>
   );
 }
 

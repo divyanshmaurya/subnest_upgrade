@@ -53,6 +53,8 @@ This is the default page: what changed and what is waiting. Each card shows a co
 
 - **New in the public record:** changes since the last hourly sync, for buildings you watch or that fit your buy box.
 - **New entries in the top 25 targets.**
+- **Call list:** buildings with an alert (section 3.10), the top three with the reason.
+- **Sellers inside day 45:** companies that sold a building of $10M or more in the last 45 days (section 3.13).
 - **Deals waiting for an IC decision.**
 - **Leases ending within 12 months** and **debt maturing within 24 months**, in your portfolio.
 - **Leasing inquiries** waiting for a reply.
@@ -61,7 +63,7 @@ This is the default page: what changed and what is waiting. Each card shows a co
 
 ## 3. Market
 
-Market has four views, all over the same public records: **Targets**, **Buildings**, **Conversions** and **Debt**. A map sits beside each list. Click a dot or a row to open the building's profile.
+Market has nine views, all over the same public records: **Targets**, **Call list**, **Buildings**, **Owners**, **Lenders**, **Recent sellers**, **Conversions**, **Debt** and **Appraisal setup**. A map sits beside the Targets, Buildings and Conversions lists. Click a dot or a row to open the building's profile.
 
 ### 3.1 Targets
 
@@ -103,8 +105,11 @@ Click any building to open its profile. Every section names its source and date 
 | Section | What it shows |
 |---|---|
 | Facts | The city record: gross SF, year built, floors, class, zoning, FAR, unused floor area, landmark status, assessed value, owner as recorded. |
+| Appraisal | Three methods and the blended value with a range (section 3.9). |
+| Debt, basis and alerts | Debt, debt per SF, loan to value, basis, equity invested, equity value, vacancy and NOI, with any alert and the reason for it (section 3.10). |
+| Owner | The owner group this building belongs to, how it was linked, and a link to the owner scorecard (section 3.11). |
 | Occupancy and energy | Benchmarking reports: self-reported occupancy and ENERGY STAR score, for the latest three years. |
-| Recorded documents | Deeds and mortgages from ACRIS, refreshed live from the city when you open the profile. Each links to the city's own document. |
+| Ownership history | Deeds and mortgages from ACRIS, refreshed live from the city when you open the profile. **Timeline** (the default) shows each owner's period, newest first: when they bought and sold, the prices, the years held, the change in price per year, and the mortgages, assignments and payoffs recorded while they owned it. **All documents** lists every document, each linked to the city's own copy. |
 | Securitized loan | A CMBS loan on the building, if any. Shows balance, rate, maturity, payment status, special servicing, servicer, reported occupancy, NOI, DSCR, valuation and largest tenants. |
 | Other buildings with the same owner of record | Buildings whose recorded owner name, or the buyer on their latest deed, matches this building's. *Matched by recorded name only. Different entities can share a name, and one owner can use many entities.* |
 | Nearby comparable sales | See below. |
@@ -155,7 +160,7 @@ Office buildings that pass the office-to-residential eligibility screen: built i
 
 ### 3.6 Export to Excel
 
-The **Export to Excel** button sits on the Targets, Buildings, Conversions and Debt lists. It downloads `SubNest_<list>_<YYYY-MM-DD>.xlsx` with two sheets:
+The **Export to Excel** button sits on the Targets, Call list, Buildings, Owners, Lenders, Recent sellers, Conversions and Debt lists. It downloads `SubNest_<list>_<YYYY-MM-DD>.xlsx` with two sheets:
 
 1. **The list.** Exactly the rows shown on screen, after your filters and plain-English search, with the list's columns. Missing facts read *Not in the public record*.
 2. **Sources.** Every dataset behind the list, with its publisher, the publisher's last update, when SubNest fetched it, the period covered, its row count, its thresholds and its link.
@@ -180,6 +185,77 @@ The memo is one or two US Letter pages for a single building, at `/app/memo/<BBL
 ### 3.8 Listings
 
 **+ Add or import listings** takes a broker's listing sheet, pasted or uploaded as CSV or text. Each row is matched to a building by address and compared with recorded sales of the same class nearby.
+
+### 3.9 Appraisal: three methods
+
+Every building gets a screening appraisal from public data. It is not an appraisal report. Three methods each stand on their own, and each says how well it is supported:
+
+| Method | How it works | Graded |
+|---|---|---|
+| **Comparable sales** | Sales of $1M or more in the same broad class. It takes the newest sales within 0.5 mile first, then sales with a similar income profile (assessed value per SF within 25%) anywhere in Manhattan, up to 10. The window is the last year, widened to 3 years when fewer than 3 qualify. Value = the median $ per gross SF × this building's gross SF; the range is the middle half. | **Full** with 10 sales in the set window, **partial** with 5 or more, **thin** with 3 or 4. Fewer than 3: **not graded**. |
+| **Income (cap rate)** | NOI ÷ a cap rate. The NOI is the firm's own setup if there is one, else the NOI reported in SEC filings (annualized when the filing covers part of a year), else an estimate from the assessed value. The cap rate comes from the cap-rate index (section 3.14). | **Full** with a reported NOI and 10 or more cap rates for its type (**partial** with fewer), **estimate** with an estimated NOI (the range is widened by the formula's tested error). Without an NOI or cap rates: **not graded**. |
+| **Replacement cost** | The cost to build the building today, less wear over its useful life, plus the land at its largest allowed floor area. Costs per SF are set in Appraisal setup. | **Assumption-based**. Without gross SF, year built or lot area: **not graded**. |
+
+The **blended value** weighs the graded methods (40% comps, 40% income, 20% replacement by default) and rescales the weights over the methods that could be graded. A method that cannot be graded is shown as *Not graded*, never as zero. **Show the working** under each method opens its inputs: every comparable sale with its address, date, price and $/SF, the NOI and its source, the cap rate, and the cost parts. When a single-property SEC loan reports an appraised value, it is shown below the methods for comparison.
+
+### 3.10 Call list and alerts
+
+Three alerts, checked on every building:
+
+- **High vacancy:** reported occupancy of 75% or less in the latest benchmarking report.
+- **Appraisal below basis:** the blended appraisal is below the price paid on the latest deed of $10M or more.
+- **Appraisal below debt:** the blended appraisal is below the debt. This counts as a **double alert**.
+
+**Debt** is the SEC-reported loan balance when the building has a securitized loan, else the latest recorded mortgages as originated (not the current balance). A consolidation replaces the mortgages it combines. A mortgage recorded before the latest sale is not counted. A building that sold in the last 12 months gets no appraisal alert: the price it sold for is better evidence of value than a screening appraisal.
+
+The **Call list** ranks every building with an alert: by alert weight first, then by whether the whole appraisal range is below the line, then by the size of the shortfall. Filter by alert, or by address or lender. Each row shows the appraisal and its range, debt, loan to value, basis, vacancy, owner and lender; click the address to see the working on the building page.
+
+### 3.11 Owners and the owner scorecard
+
+The current owner of each building is the buyer on its latest recorded deed, else the owner of record. Companies are grouped into one owner when:
+
+- they have the **same recorded name**;
+- they share a **mailing address** on recorded documents (stored only as a one-way fingerprint; an address used by more than 12 companies, such as a registered agent's, is ignored); or
+- **a user linked them.**
+
+People are never listed: a building whose latest buyer is an individual shows *an individual*.
+
+Click an owner to open its **scorecard**: buildings, gross SF, debt, debt per SF, loan to value, appraisal, equity value, basis, equity invested, reported NOI, vacancy (floor-area weighted), alerts, and its track record of purchases and sales of $10M or more, with years held and the change in price.
+
+On the scorecard you can:
+
+- **Link another company to this owner:** type 3 letters or more, pick the company and give a reason (optional).
+- **Split** a company that was linked by mailing address but is a different owner.
+- **Undo** any link you or a teammate made. Each link shows who made it and when.
+
+Links are shared with your workspace and recorded in Activity.
+
+### 3.12 Lenders (bank scorecard)
+
+Each building's latest recorded mortgage, grouped by lender. Lender names are rolled up without agency wording and legal suffixes, so "EXAMPLE BANK, N.A., AS AGENT" and "EXAMPLE BANK" count as one. Each row shows the lender's exposure (as originated), loan to value against the blended appraisals, and how many of its buildings have alerts. Click a lender to see each building with its appraisal, debt and alerts. Securitized loans are under **Debt**.
+
+### 3.13 Recent sellers
+
+Companies that sold a building for $10M or more in the last 180 days, newest first. If a seller is doing a 1031 exchange, it has **45 days** from the sale to name a replacement and **180 days** to close. The list shows both dates, the days left, the buyer, and the buildings the seller still owns. The record does not show whether a seller is doing an exchange; the dates are the ones that would apply. Sales by individuals are counted but not listed.
+
+### 3.14 Appraisal setup and the firm's setups
+
+**Appraisal assumptions** (saved for you and recorded in Activity):
+
+- blend weights;
+- comparable sales: how many to use, the window in years, the neighborhood radius, and the income-profile band;
+- the cap rate: **aggressive** (25th percentile), **mid** (median) or **conservative** (75th percentile);
+- replacement cost per SF for office, retail, residential and other, land per buildable SF, and useful life.
+
+Every appraisal, alert and scorecard is recalculated when you save. **Defaults** restores the starting values.
+
+The page also shows how well the numbers hold up:
+
+- **Cap-rate index:** NOI ÷ appraised value from SEC filings on Manhattan buildings, by type, at the 25th, 50th and 75th percentiles. Types with fewer than 5 buildings use the all-types figures.
+- **Income from the assessed value:** how the NOI estimate is made, and how far off it is when each building's NOI is predicted from all the others, by NOI source and by occupancy.
+- **Tested against real sales:** each method's value ÷ the price of every building sold in the last two years, with the median, the middle half and the share within 25% of the price.
+
+**The firm's setups** are income and expenses your firm has for buildings, by year. Paste rows from a spreadsheet with a header row: address (or BBL), year, revenue, expenses, and optionally occupancy and a note. Click **Check rows**: each row is matched to a building, and rows that do not match are listed with the reason. Then click **Save**. The latest year becomes the building's NOI and is used before SEC figures. Every setup is also added to the test of the income formula. Setups are private to your workspace. Only admins can delete them.
 
 ---
 

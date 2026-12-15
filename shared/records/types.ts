@@ -89,6 +89,12 @@ export interface RecordedDocument {
   /** What party 1 and party 2 mean for this doc type, e.g. ['Grantor','Grantee']. */
   roles: [string, string];
   goodThrough: string | null;
+  /**
+   * Company parties only: name as recorded → a fingerprint of its mailing address on this
+   * document. The address itself is never stored, and people's addresses are never read.
+   * Used to link companies that share an address. Absent in older snapshots.
+   */
+  partyAddr?: Record<string, string>;
 }
 
 /** reports.json — Local Law 84 benchmarking, one row per building and report year. */
@@ -205,6 +211,8 @@ export interface SecLoanProperty {
   valuation: number | null;
   valuationDate: string | null;
   financialsDate: string | null;
+  /** Start of the period the NOI covers (a quarter or half year is common). Absent in older snapshots. */
+  financialsStart?: string | null;
   tenants: { name: string; sf: number | null; leaseEnd: string | null }[];
 }
 

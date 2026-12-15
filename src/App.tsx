@@ -14,6 +14,7 @@ import { AuditTrail } from './pages/AuditTrail';
 import { checkLiveAI } from './lib/askAI';
 import { ChatAssistant } from './components/ChatAssistant';
 import { PortfolioProvider } from './state/Portfolio';
+import { WorkspaceItemsProvider } from './state/WorkspaceItems';
 import { RecordsProvider } from './records/RecordsState';
 import { Skeleton } from './market/bits';
 import { shareTokenFromPath } from '../shared/sharePage';
@@ -79,11 +80,13 @@ export default function App() {
   return (
     <WorkspaceProvider>
       <PortfolioProvider>
-        <DealProvider>
-          <LeasingProvider>
-            <Gate />
-          </LeasingProvider>
-        </DealProvider>
+        <WorkspaceItemsProvider>
+          <DealProvider>
+            <LeasingProvider>
+              <Gate />
+            </LeasingProvider>
+          </DealProvider>
+        </WorkspaceItemsProvider>
       </PortfolioProvider>
     </WorkspaceProvider>
   );

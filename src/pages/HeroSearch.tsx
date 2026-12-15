@@ -1,4 +1,4 @@
-import { normalizeOwnerName } from '../../shared/sameOwner';
+import { isEntityName } from '../../shared/entityName';
 import { useEffect, useMemo, useState } from 'react';
 import { buildAddressIndex, searchBuildings } from '../../shared/addressMatch';
 import { screenConversion } from '../../shared/conversionScreen';
@@ -13,10 +13,7 @@ import { ASSET_TEXT, bblText } from '../records/text';
 // only when someone starts typing, so the first paint stays fast.
 
 /** Show an owner name signed out only when it is an entity, never a person's name. */
-export function isEntityName(name: string | null | undefined): boolean {
-  if (!name || !normalizeOwnerName(name)) return false;
-  return /\b(LLC|L\.L\.C|INC|CORP|CORPORATION|CO|COMPANY|LP|L\.P|LLP|TRUST|ASSOC|ASSOCIATES|ASSOCIATION|PARTNERS|PARTNERSHIP|HOLDINGS|REALTY|PROPERTIES|PROPERTY|OWNER|FUND|BANK|AUTHORITY|CITY OF|STATE OF|UNIVERSITY|CHURCH|HOSPITAL|FOUNDATION|DEPT|DEPARTMENT|SOCIETY|CONDOMINIUM|CONDO|COOP|CO-OP|VENTURE|GROUP|LTD|NYC|NEW YORK)\b/i.test(name);
-}
+export { isEntityName };
 
 export function HeroSearch() {
   const [on, setOn] = useState(false);

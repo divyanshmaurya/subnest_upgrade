@@ -12,6 +12,8 @@ import { ACRIS_DOC_URL, cachedDocs, fetchDocs, type LiveDocs } from './liveAcris
 import { useRecords } from './RecordsState';
 import { useWatchlist } from './prefs';
 import { ASSET_TEXT, bblText, DATASET_URL, docClassText, gsf, unknown, yearsSince } from './text';
+import { useAnalytics } from './useAnalytics';
+import { AlertBadges, AppraisalBody, FinanceBody, OwnershipTimeline, OwnerBody } from './AnalyticsSections';
 
 export function Fact({ label, children, sub }: { label: string; children: ReactNode; sub?: ReactNode }) {
   return (
@@ -24,7 +26,7 @@ export function Fact({ label, children, sub }: { label: string; children: ReactN
 }
 
 /** A profile section: its source and date on the right; one plain line when the source has nothing. */
-function Section({ title, source, children, empty }: { title: string; source: ReactNode; children?: ReactNode; empty?: string | null }) {
+export function Section({ title, source, children, empty }: { title: string; source: ReactNode; children?: ReactNode; empty?: string | null }) {
   return (
     <section className="rounded-xl bg-white px-4 py-3.5 ring-1 ring-slate-200">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -51,7 +53,7 @@ export function PublicRecordBadge({ href }: { href?: string }) {
   );
 }
 
-function SourceLine({ id }: { id: string }) {
+export function SourceLine({ id }: { id: string }) {
   const r = useRecords();
   const s = r.source(id);
   if (!s) return <span>Not loaded yet</span>;
@@ -106,9 +108,10 @@ function DocRow({ d, b }: { d: RecordedDocument; b: Building }) {
   );
 }
 
-function Documents({ b, snapshot }: { b: Building; snapshot: RecordedDocument[] }) {
+function Documents({ b, snapshot, today }: { b: Building; snapshot: RecordedDocument[]; today: string }) {
   const [live, setLive] = useState<LiveDocs | null>(() => cachedDocs(b.bbl));
   const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [view, setView] = useState<'timeline' | 'list'>('timeline');
   const load = () => {
     setState('loading');
     fetchDocs(b.bbl).then(
@@ -127,9 +130,16 @@ function Documents({ b, snapshot }: { b: Building; snapshot: RecordedDocument[] 
   const lastMortgage = docs.find((d) => d.docClass === 'mortgage');
   return (
     <Section
-      title="Recorded documents"
+      title={view === 'timeline' ? 'Ownership history' : 'Recorded documents'}
       source={
         <span className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex rounded-md ring-1 ring-slate-200" role="group" aria-label="Show">
+            {(['timeline', 'list'] as const).map((v) => (
+              <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cx('px-2 py-0.5 font-semibold', view === v ? 'bg-ink-800 text-white' : 'text-slate-600 hover:bg-slate-50', v === 'timeline' ? 'rounded-l-md' : 'rounded-r-md')}>
+                {v === 'timeline' ? 'Timeline' : 'All documents'}
+              </button>
+            ))}
+          </span>
           <span>ACRIS · {live ? `fetched ${fmtDate(live.fetchedAt)} ${new Date(live.fetchedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : 'snapshot'}</span>
           <button type="button" onClick={load} disabled={state === 'loading'} className="font-semibold text-ink-700 hover:underline disabled:opacity-50">
             {state === 'loading' ? 'Loading…' : 'Refresh'}
@@ -140,6 +150,11 @@ function Documents({ b, snapshot }: { b: Building; snapshot: RecordedDocument[] 
       {state === 'error' && <p className="mb-2 text-[12px] text-amber-800">The city's records could not be reached just now. Showing {live ? 'the copy saved on this device' : 'what the snapshot holds'}.</p>}
       {state === 'loading' && !live && docs.length === 0 ? (
         <p className="text-[12.5px] text-slate-500">Fetching this lot's deeds and mortgages from the city…</p>
+      ) : view === 'timeline' && (live?.docs ?? snapshot).length > 0 ? (
+        <>
+          <OwnershipTimeline docs={live?.docs ?? snapshot} today={today} />
+          {!live && <p className="mt-1 text-[11.5px] text-slate-500">From the snapshot (large deeds and mortgages only). The full history loads from the city when it can be reached.</p>}
+        </>
       ) : docs.length === 0 ? (
         <p className="text-[12.5px] text-slate-600">
           No deeds or mortgages are recorded on this lot. The building may be a condominium, where documents sit on unit lots, or it may be recorded under another lot.
@@ -277,6 +292,12 @@ export interface ProfileActions {
   onAddToPortfolio?: (b: Building) => void;
   onAddListing?: (b: Building) => void;
   inPipeline?: boolean;
+  /** Opens the owner scorecard for an owner group. */
+  onOpenOwner?: (groupId: string) => void;
+  /** Opens the bank scorecard for a lender name as recorded. */
+  onOpenLender?: (name: string) => void;
+  /** Opens the appraisal assumptions and test results. */
+  onAppraisalSetup?: () => void;
 }
 
 export function BuildingProfile({ b, data, onClose, actions }: { b: Building; data: RecordsData; onClose: () => void; actions?: ProfileActions }) {
@@ -306,6 +327,12 @@ export function BuildingProfile({ b, data, onClose, actions }: { b: Building; da
   const balance = loans.reduce((s, l) => s + (l.balance ?? 0), 0);
   const sameOwner = useMemo(() => sameOwnerBuildings(b, data.buildings, data.docsByBbl), [b, data.buildings, data.docsByBbl]);
   const comps = useMemo(() => nearbyComps(b, data.sales, data.byBbl, new Date().toISOString()), [b, data.sales, data.byBbl]);
+  const an = useAnalytics(data);
+  const fin = useMemo(() => an.financeOf(b.bbl), [an, b.bbl]);
+  const group = useMemo(() => {
+    const ids = an.owners().byBbl.get(b.bbl) ?? [];
+    return ids.length ? (an.owners().byId.get(ids[0]) ?? null) : null;
+  }, [an, b.bbl]);
 
   return (
     <div className="fixed inset-0 z-[60] flex justify-end" role="dialog" aria-modal="true" aria-label={`Building ${b.address}`}>
@@ -318,6 +345,7 @@ export function BuildingProfile({ b, data, onClose, actions }: { b: Building; da
                 <PublicRecordBadge />
                 <Badge>{ASSET_TEXT(b)}</Badge>
                 {watch.watched.has(b.bbl) && <Badge tone="brand">Watching</Badge>}
+                {fin && <AlertBadges alerts={fin.alerts} />}
               </div>
               <h3 className="mt-1 text-[17px] leading-snug font-bold text-slate-900">{b.address}</h3>
               <p className="text-[12px] text-slate-500">
@@ -418,6 +446,22 @@ export function BuildingProfile({ b, data, onClose, actions }: { b: Building; da
             </dl>
           </Section>
 
+          {fin && (
+            <Section title="Appraisal" source={<span>Recorded sales, SEC filings, city record · as of {an.today}</span>}>
+              <AppraisalBody a={fin.appraisal} onAssumptions={actions?.onAppraisalSetup} />
+            </Section>
+          )}
+
+          {fin && (
+            <Section title="Debt, basis and alerts" source={<span>ACRIS, SEC filings, benchmarking</span>}>
+              <FinanceBody f={fin} onLender={actions?.onOpenLender} />
+            </Section>
+          )}
+
+          <Section title="Owner" source={<span>Latest deed, else the owner of record · linked by name, shared mailing address or by a user</span>}>
+            <OwnerBody g={group} b={b} onOpen={actions?.onOpenOwner} />
+          </Section>
+
           <Section
             title="Occupancy and energy"
             source={<SourceLine id="benchmarking" />}
@@ -446,7 +490,7 @@ export function BuildingProfile({ b, data, onClose, actions }: { b: Building; da
             {reports[0]?.largestUse && <p className="mt-1 text-[11.5px] text-slate-500">Largest use: {reports[0].largestUse}. Occupancy is the share of floor area reported occupied and operational.</p>}
           </Section>
 
-          <Documents b={b} snapshot={data.docsByBbl.get(b.bbl) ?? []} />
+          <Documents b={b} snapshot={data.docsByBbl.get(b.bbl) ?? []} today={an.today} />
 
           <Section title="Securitized loan" source={<SourceLine id="sec" />} empty={loans.length === 0 ? (data.loaded.has('sec') ? 'No loan on this building in a public CMBS trust.' : 'SEC loan data has not loaded yet.') : null}>
             {loans.length > 1 && (

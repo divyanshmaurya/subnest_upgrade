@@ -5,6 +5,8 @@
  * Party addresses are never requested or stored.
  */
 import { normalizeBbl } from '../addressMatch.js';
+import { isEntityName } from '../entityName.js';
+import { hash53 } from '../hash.js';
 import { bblSet, cityCheck, isoDate, num, str, titleCase, type SourceAdapter } from './adapter.js';
 import { soqlString } from './socrata.js';
 import type { ChangeItem, DocClass, RecordedDocument } from './types.js';
@@ -90,14 +92,16 @@ export function buildDocuments(raw: Pick<AcrisRaw, 'codes' | 'master' | 'legals'
   const types = classifyControlCodes(raw.codes);
   const masters = new Map<string, Row>();
   for (const m of raw.master) if (m.document_id && !masters.has(m.document_id)) masters.set(m.document_id, m);
-  const party = new Map<string, { p1: Set<string>; p2: Set<string> }>();
+  const party = new Map<string, { p1: Set<string>; p2: Set<string>; addr: Map<string, string> }>();
   for (const p of raw.parties) {
     const id = p.document_id;
     const name = str(p.name);
     if (!id || !name) continue;
-    const e = party.get(id) ?? { p1: new Set<string>(), p2: new Set<string>() };
+    const e = party.get(id) ?? { p1: new Set<string>(), p2: new Set<string>(), addr: new Map<string, string>() };
     if (p.party_type === '1') e.p1.add(name);
     else if (p.party_type === '2') e.p2.add(name);
+    const fp = isEntityName(name) ? addressFingerprint(p) : null;
+    if (fp && !e.addr.has(name)) e.addr.set(name, fp);
     party.set(id, e);
   }
   const out: RecordedDocument[] = [];
@@ -127,9 +131,22 @@ export function buildDocuments(raw: Pick<AcrisRaw, 'codes' | 'master' | 'legals'
       party2: [...(p?.p2 ?? [])].sort(),
       roles: t?.roles ?? ['Party 1', 'Party 2'],
       goodThrough: isoDate(m.good_through_date),
+      ...(p?.addr.size ? { partyAddr: Object.fromEntries([...p.addr].sort(([a], [b]) => a.localeCompare(b))) } : {}),
     });
   }
   return out.sort((a, b) => (b.recordedOn ?? '').localeCompare(a.recordedOn ?? '') || a.id.localeCompare(b.id) || a.bbl.localeCompare(b.bbl));
+}
+
+/**
+ * A one-way fingerprint of a party's mailing address: street lines, city, state and the 5-digit
+ * ZIP, upper-cased with punctuation and spacing collapsed. Null without a street line.
+ */
+export function addressFingerprint(p: { address_1?: string; address_2?: string; city?: string; state?: string; zip?: string }): string | null {
+  const clean = (v: string | undefined) => (v ?? '').toUpperCase().replace(/[^A-Z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const street = clean(p.address_1);
+  if (!street) return null;
+  const zip = (p.zip ?? '').replace(/[^0-9]/g, '').slice(0, 5);
+  return hash53([street, clean(p.address_2), clean(p.city), clean(p.state), zip].join('|'));
 }
 
 export function acrisDocUrl(id: string): string {
@@ -206,7 +223,7 @@ export const acrisAdapter: SourceAdapter<RecordedDocument, AcrisRaw> = {
       }).map((l) => l.document_id as string),
     );
     const parties = await ctx.socrata.queryIn<Row>(ACRIS_PARTIES, 'document_id', [...onSnapshot], {
-      select: 'document_id,party_type,name',
+      select: 'document_id,party_type,name,address_1,address_2,city,state,zip',
       order: 'document_id,party_type,name',
     }, { version: v, batch: 150 });
     return { codes, master, legals, parties, thresholds: th, assignmentsIncluded };

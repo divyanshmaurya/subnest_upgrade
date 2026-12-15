@@ -20,6 +20,7 @@ import { useRecordsData, type RecordsData } from './useRecordsData';
 import { useWatchlist } from './prefs';
 import { useTargets } from './TargetsTab';
 import { ASSET_TEXT } from './text';
+import { useAnalytics, type Analytics } from './useAnalytics';
 
 const EMPTY: RecordsData = {
   buildings: [], byBbl: new Map(), documents: [], docsByBbl: new Map(), reports: [], reportsByBbl: new Map(), loans: [], loansByBbl: new Map(),
@@ -63,14 +64,33 @@ function digestOf(b: Building, data: RecordsData, target: TargetRow | undefined)
 }
 
 /** The digest plus what only a named building needs: open violations and the owner's other buildings. */
-function detailOf(b: Building, data: RecordsData, target: TargetRow | undefined): AskBuilding {
+function detailOf(b: Building, data: RecordsData, target: TargetRow | undefined, an: Analytics): AskBuilding {
   const v = data.violationsByBbl.get(b.bbl);
+  const f = an.financeOf(b.bbl);
+  const gid = an.owners().byBbl.get(b.bbl)?.[0];
+  const g = gid ? an.owners().byId.get(gid) : undefined;
   // An owner that is not an entity is never shown, so it is not matched either.
   const same = isEntityName(b.owner) ? sameOwnerBuildings(b, data.buildings, data.docsByBbl, 200) : null;
   return {
     ...digestOf(b, data, target),
     violations: v ? { open: v.open, hazardous: v.openClass1, balanceDue: v.balanceDue, latest: v.latest } : null,
     sameOwner: same ? { count: same.length, buildings: same.slice(0, 6).map((s) => ({ address: s.building.address, assetClass: ASSET_TEXT(s.building), grossSf: s.building.grossSf })) } : undefined,
+    valuation: f
+      ? {
+          value: f.appraisal.value,
+          low: f.appraisal.low,
+          high: f.appraisal.high,
+          comps: f.appraisal.comps.value,
+          income: f.appraisal.income.value,
+          replacement: f.appraisal.replacement.value,
+          debt: f.debt?.amount ?? null,
+          debtSource: f.debt ? f.debt.label : null,
+          ltv: f.ltv,
+          basis: f.basis?.amount ?? null,
+          alerts: f.alerts.map((a) => `${a.label}: ${a.detail}`),
+          owner: g ? { name: g.name, buildings: g.bbls.length } : null,
+        }
+      : undefined,
   };
 }
 
@@ -90,6 +110,7 @@ export function useAskRecords(): (question: string, earlier?: string[]) => AskRe
   const facts = useQueryFacts(d);
   const areas = useMemo(() => [...new Set(d.buildings.map((b) => b.submarket).filter((s): s is string => !!s))], [d.buildings]);
   const targetBy = useMemo(() => new Map(result.ranked.map((t) => [t.bbl, t])), [result]);
+  const an = useAnalytics(d);
 
   const base = useMemo(() => {
     if (!data) return null;
@@ -141,7 +162,7 @@ export function useAskRecords(): (question: string, earlier?: string[]) => AskRe
         .map((bbl) => data.byBbl.get(bbl))
         .filter((b): b is Building => !!b)
         .slice(0, 8)
-        .map((b) => detailOf(b, data, targetBy.get(b.bbl)));
+        .map((b) => detailOf(b, data, targetBy.get(b.bbl), an));
       const query = chatBuildingQuery(question, earlier[0] ?? null, { submarkets: areas });
       let search: AskRecords['search'] = null;
       if (query) {
@@ -174,6 +195,6 @@ export function useAskRecords(): (question: string, earlier?: string[]) => AskRe
         portfolio: base.portfolio,
       };
     },
-    [data, base, index, watched, targetBy, result, rec.manifest, facts, areas],
+    [data, base, index, watched, targetBy, result, rec.manifest, facts, areas, an],
   );
 }

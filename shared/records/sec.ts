@@ -233,6 +233,7 @@ export function parseCmbsExhibit(
         valuation: num(p.mostRecentValuationAmount) ?? num(p.valuationSecuritizationAmount),
         valuationDate: isoDate(p.mostRecentValuationDate) ?? isoDate(p.valuationSecuritizationDate),
         financialsDate: isoDate(p.mostRecentFinancialsEndDate),
+        financialsStart: isoDate(p.mostRecentFinancialsStartDate),
         tenants,
       });
     }

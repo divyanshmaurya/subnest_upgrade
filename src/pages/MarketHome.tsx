@@ -15,15 +15,29 @@ import { ListingsPanel } from '../records/ListingsPanel';
 import { QuickUnderwritePanel } from '../records/QuickUnderwritePanel';
 import { ConversionsTab, ConversionUnderwritePanel } from '../records/ConversionsTab';
 import { DebtTab, LoanPurchasePanel, type LoanPurchaseSeed } from '../records/DebtTab';
+import { AppraisalSetupTab, CallListTab, LendersTab, OwnersTab, SellersTab } from '../records/AnalyticsTabs';
+import { useAnalytics, type Analytics } from '../records/useAnalytics';
+import type { RecordsData } from '../records/useRecordsData';
 
-export type MarketTab = 'targets' | 'buildings' | 'conversions' | 'debt';
+export type MarketTab = 'targets' | 'alerts' | 'buildings' | 'owners' | 'lenders' | 'sellers' | 'conversions' | 'debt' | 'appraisal';
 
 const TAB_LABEL: Record<MarketTab, string> = {
   targets: 'Targets',
+  alerts: 'Call list',
   buildings: 'Buildings',
+  owners: 'Owners',
+  lenders: 'Lenders',
+  sellers: 'Recent sellers',
   conversions: 'Conversions',
   debt: 'Debt',
+  appraisal: 'Appraisal setup',
 };
+
+/** The analytics hook needs loaded data, so the tabs that use it sit behind this wrapper. */
+function WithAnalytics({ data, children }: { data: RecordsData; children: (an: Analytics) => React.ReactNode }) {
+  const an = useAnalytics(data);
+  return <>{children(an)}</>;
+}
 
 function tabFromUrl(): MarketTab | null {
   const p = new URLSearchParams(window.location.search);
@@ -64,6 +78,8 @@ export default function MarketHome({ onOpenData }: { onOpenPipeline?: () => void
   const { data, status } = useRecordsData();
   const [tab, setTab] = useState<MarketTab>(() => tabFromUrl() ?? 'targets');
   const [open, setOpen] = useState<string | null>(() => new URLSearchParams(window.location.search).get('bbl'));
+  const [owner, setOwner] = useState<string | null>(() => new URLSearchParams(window.location.search).get('owner'));
+  const [lender, setLender] = useState<string | null>(() => new URLSearchParams(window.location.search).get('lender'));
   const [convFor, setConvFor] = useState<Building | null>(null);
   const [loanSeed, setLoanSeed] = useState<LoanPurchaseSeed | null>(null);
   const [uwFor, setUwFor] = useState<Building | null>(null);
@@ -78,8 +94,11 @@ export default function MarketHome({ onOpenData }: { onOpenPipeline?: () => void
       if (!/^\/app\/market/.test(window.location.pathname)) return;
       const t = tabFromUrl();
       if (t) setTab(t);
-      const bbl = new URLSearchParams(window.location.search).get('bbl');
+      const p = new URLSearchParams(window.location.search);
+      const bbl = p.get('bbl');
       if (bbl) setOpen(bbl);
+      if (p.has('owner')) setOwner(p.get('owner'));
+      if (p.has('lender')) setLender(p.get('lender'));
     };
     window.addEventListener('subnest:url', on);
     window.addEventListener('popstate', on);
@@ -102,6 +121,32 @@ export default function MarketHome({ onOpenData }: { onOpenPipeline?: () => void
     u.searchParams.set('bbl', bbl);
     history.replaceState(null, '', u.pathname + u.search);
   }, []);
+  const param = (k: string, v: string | null) => {
+    const u = new URL(window.location.href);
+    if (v) u.searchParams.set(k, v);
+    else u.searchParams.delete(k);
+    history.replaceState(null, '', u.pathname + u.search);
+  };
+  const openOwner = (id: string | null) => {
+    setOwner(id);
+    param('owner', id);
+    if (id) {
+      setOpen(null);
+      param('bbl', null);
+      select('owners');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+  const openLender = (key: string | null) => {
+    setLender(key);
+    param('lender', key);
+    if (key) {
+      setOpen(null);
+      param('bbl', null);
+      select('lenders');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
   const close = useCallback(() => {
     setOpen(null);
     const u = new URL(window.location.href);
@@ -181,6 +226,19 @@ export default function MarketHome({ onOpenData }: { onOpenPipeline?: () => void
           {tab === 'buildings' && <BuildingsTab data={data} onOpen={openBuilding} selected={open} />}
           {tab === 'conversions' && <ConversionsTab data={data} onOpen={openBuilding} selected={open} onUnderwrite={setConvFor} />}
           {tab === 'debt' && <DebtTab data={data} onOpen={openBuilding} selected={open} onLoanPurchase={setLoanSeed} />}
+          {(tab === 'alerts' || tab === 'owners' || tab === 'lenders' || tab === 'sellers' || tab === 'appraisal') && (
+            <WithAnalytics data={data}>
+              {(an) => (
+                <>
+                  {tab === 'alerts' && <CallListTab an={an} onOpen={openBuilding} onOwner={openOwner} />}
+                  {tab === 'owners' && <OwnersTab an={an} selected={owner} onSelect={openOwner} onOpen={openBuilding} />}
+                  {tab === 'lenders' && <LendersTab an={an} selected={lender} onSelect={openLender} onOpen={openBuilding} />}
+                  {tab === 'sellers' && <SellersTab data={data} an={an} onOpen={openBuilding} onOwner={openOwner} />}
+                  {tab === 'appraisal' && <AppraisalSetupTab data={data} an={an} />}
+                </>
+              )}
+            </WithAnalytics>
+          )}
         </>
       )}
       {convFor && (
@@ -237,6 +295,12 @@ export default function MarketHome({ onOpenData }: { onOpenPipeline?: () => void
             onAddListing: (b) => {
               close();
               setListings({ b });
+            },
+            onOpenOwner: openOwner,
+            onOpenLender: openLender,
+            onAppraisalSetup: () => {
+              close();
+              select('appraisal');
             },
           }}
         />

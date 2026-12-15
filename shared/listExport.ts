@@ -15,10 +15,10 @@ export interface ListColumn<T> {
   width?: number;
 }
 
-export type ListName = 'Targets' | 'Buildings' | 'Conversions' | 'Debt';
+export type ListName = 'Targets' | 'Buildings' | 'Conversions' | 'Debt' | 'Call list' | 'Owners' | 'Lenders' | 'Recent sellers';
 
 export function listFileName(list: ListName, day: string): string {
-  return `SubNest_${list}_${day.slice(0, 10)}.xlsx`;
+  return `SubNest_${list.replace(/\s+/g, '-')}_${day.slice(0, 10)}.xlsx`;
 }
 
 export function listWorkbook<T>(list: ListName, columns: ListColumn<T>[], rows: T[], sources: ManifestSource[], generatedOn: string, note?: string): Sheet[] {

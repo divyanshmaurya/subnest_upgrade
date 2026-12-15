@@ -28,6 +28,21 @@ export interface AskBuilding {
   violations?: { open: number; hazardous: number; balanceDue: number; latest: string | null } | null;
   /** Other buildings with the same owner of record (a name match only). */
   sameOwner?: { count: number; buildings: { address: string; assetClass: string; grossSf: number | null }[] } | null;
+  /** Only for named buildings: the screening appraisal, debt, basis and alerts. */
+  valuation?: {
+    value: number | null;
+    low: number | null;
+    high: number | null;
+    comps: number | null;
+    income: number | null;
+    replacement: number | null;
+    debt: number | null;
+    debtSource: string | null;
+    ltv: number | null;
+    basis: number | null;
+    alerts: string[];
+    owner: { name: string; buildings: number } | null;
+  };
 }
 
 /** The buildings that match the filters read from the question, counted over every loaded building. */
@@ -115,6 +130,17 @@ export function buildingView(b: AskBuilding) {
           sameOwnerOfRecord: b.sameOwner?.count
             ? { otherBuildings: b.sameOwner.count, largest: b.sameOwner.buildings.map((x) => `${x.address} (${x.assetClass}${x.grossSf ? `, ${x.grossSf.toLocaleString('en-US')} SF` : ''})`), note: 'Matched by recorded name only; one owner can use many entities.' }
             : 'no other loaded building has the same recorded owner name; one owner can use many entities',
+        }
+      : {}),
+    ...(b.valuation
+      ? {
+          screeningAppraisal: b.valuation.value != null
+            ? `${money(b.valuation.value)} blended (range ${money(b.valuation.low)} to ${money(b.valuation.high)}); comparable sales ${b.valuation.comps != null ? money(b.valuation.comps) : 'not graded'}, income ${b.valuation.income != null ? money(b.valuation.income) : 'not graded'}, replacement cost ${b.valuation.replacement != null ? money(b.valuation.replacement) : 'not graded'}. A screening value from public data, not an appraisal report.`
+            : 'not graded: the inputs are missing',
+          debt: b.valuation.debt != null ? `${money(b.valuation.debt)} (${b.valuation.debtSource})${b.valuation.ltv != null ? `, loan to value ${Math.round(b.valuation.ltv * 100)}%` : ''}` : 'none current in the record',
+          basis: b.valuation.basis != null ? `${money(b.valuation.basis)}, the latest recorded deed` : 'no large deed since 2021 in the record',
+          alerts: b.valuation.alerts.length ? b.valuation.alerts : 'none',
+          ownerGroup: b.valuation.owner ? `${b.valuation.owner.name}, ${b.valuation.owner.buildings} building${b.valuation.owner.buildings === 1 ? '' : 's'} in Manhattan (linked by name, shared mailing address or by a user)` : 'not a company',
         }
       : {}),
   };

@@ -102,6 +102,18 @@ describe('supabase schema and row-level security', () => {
     expect(await as(A, 'a@one.com', `select data->>'name' as n from assets`)).toEqual([{ n: 'One A' }]);
   });
 
+  it('keeps each firm’s setups and owner links private; members write, admins delete', async () => {
+    await as(A, 'a@one.com', `insert into workspace_items (workspace_id, kind, id, data) values ($1, 'setup', '1000000001-2025', '{"revenue":1}')`, [wsA]);
+    expect(await as(B, 'b@two.com', 'select * from workspace_items')).toEqual([]);
+    await expect(as(B, 'b@two.com', `insert into workspace_items (workspace_id, kind, id, data) values ($1, 'setup', 'evil', '{}')`, [wsA])).rejects.toThrow(/row-level security/);
+    await expect(as(A, 'a@one.com', `insert into workspace_items (workspace_id, kind, id, data) values ($1, 'other', 'x', '{}')`, [wsA])).rejects.toThrow(/check/);
+    await expect(as(A, 'a@one.com', `insert into workspace_items (workspace_id, kind, id, data) values ($1, 'setup', 'x', '[]')`, [wsA])).rejects.toThrow(/check/);
+    expect(await as(C, 'c@one.com', `update workspace_items set data = '{"revenue":2}' where id = '1000000001-2025' returning id`)).toEqual([{ id: '1000000001-2025' }]);
+    expect(await as(C, 'c@one.com', `delete from workspace_items returning id`)).toEqual([]);
+    await expect(anon('select * from workspace_items')).rejects.toThrow(/permission denied/);
+    expect(await as(A, 'a@one.com', `delete from workspace_items returning id`)).toEqual([{ id: '1000000001-2025' }]);
+  });
+
   it('keeps the audit trail append-only', async () => {
     expect(await as(A, 'a@one.com', `delete from audit_events returning id`)).toEqual([]);
     // Another member can't rewrite your entry.

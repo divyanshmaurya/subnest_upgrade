@@ -389,3 +389,33 @@ revoke all on function public.submit_share_inquiry(text, text, text, text, text,
 grant execute on function public.reset_share_token(uuid) to authenticated;
 grant execute on function public.get_share_page(text) to anon, authenticated;
 grant execute on function public.submit_share_inquiry(text, text, text, text, text, text, text, text, text) to anon, authenticated;
+
+
+-- ── Private workspace items ──────────────────────────────────────────────────
+-- Small private records the firm keeps beside the public record, one JSON document each:
+--   setup:      the firm's own income and expenses for a building and year (feed the income appraisal)
+--   owner_link: a user's decision that two companies are the same owner, or that one stands alone
+-- Members read and write; admins delete. Every change is also written to the audit trail.
+
+create table if not exists public.workspace_items (
+  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  kind text not null check (kind in ('setup', 'owner_link')),
+  id text not null check (char_length(id) <= 200),
+  data jsonb not null check (jsonb_typeof(data) = 'object' and pg_column_size(data) <= 20000),
+  updated_by uuid references auth.users (id) on delete set null default auth.uid(),
+  updated_at timestamptz not null default now(),
+  primary key (workspace_id, kind, id)
+);
+
+alter table public.workspace_items enable row level security;
+
+drop policy if exists items_select on public.workspace_items;
+create policy items_select on public.workspace_items for select using (public.is_member(workspace_id));
+drop policy if exists items_insert on public.workspace_items;
+create policy items_insert on public.workspace_items for insert with check (public.is_member(workspace_id));
+drop policy if exists items_update on public.workspace_items;
+create policy items_update on public.workspace_items for update using (public.is_member(workspace_id)) with check (public.is_member(workspace_id));
+drop policy if exists items_delete on public.workspace_items;
+create policy items_delete on public.workspace_items for delete using (public.is_admin(workspace_id));
+
+revoke all on public.workspace_items from anon;

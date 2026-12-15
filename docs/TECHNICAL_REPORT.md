@@ -1,6 +1,6 @@
 # SubNest technical report
 
-This report describes the architecture, the data pipeline, the database implementation, security, the AI layer, testing and deployment of SubNest as of December 8, 2026. For how to use the product, see [USER_MANUAL.md](USER_MANUAL.md).
+This report describes the architecture, the data pipeline, the database implementation, security, the AI layer, testing and deployment of SubNest as of December 14, 2026. For how to use the product, see [USER_MANUAL.md](USER_MANUAL.md).
 
 ---
 
@@ -71,6 +71,7 @@ The script is idempotent and safe to re-run. It is applied in the Supabase SQL e
 | `audit_events` | (`workspace_id`, `id`) | `user_id` (default `auth.uid()`), `at`, `data jsonb` | Append-only. Index `(workspace_id, at desc)`. |
 | `share_pages` | `workspace_id` | `token` (64 hex chars, checked by regex; default is two UUIDs without dashes), `title` ≤120, `enabled`, `suites jsonb` (array, ≤300), `updated_by`, `updated_at` | One public page per workspace. |
 | `share_inquiries` | `id` | `workspace_id`, `created_at`, `name` 1–120, `company` ≤120, `email` ≤200, `size` ≤60, `timing` ≤60, `suite` ≤120, `message` ≤2000 | Index `(workspace_id, created_at desc)`. |
+| `workspace_items` | (`workspace_id`, `kind`, `id` ≤200) | `kind` ∈ {setup, owner_link}, `data jsonb` (an object, ≤20,000 bytes), `updated_by`, `updated_at` | The firm's building setups (income and expenses by year) and manual owner links. Until the table exists, the app keeps them in the browser and says so. |
 
 **Why JSONB documents.** Deals, assets and documents change shape as the product grows: a rent roll, a returns model, a memo draft. Storing them as one JSONB document per row means:
 
@@ -100,11 +101,12 @@ RLS is enabled on every table.
 | audit_events | member | member, and `user_id = auth.uid()` | own entry, within 1 minute | **nobody** |
 | share_pages | member | member | member | admin |
 | share_inquiries | member | **nobody** (only through the RPC) | nobody | member |
+| workspace_items | member | member | member | **admin** |
 
 Two more defences:
 
 - **Audit trigger.** `audit_guard` is a `BEFORE UPDATE` trigger on `audit_events`. It rejects any change to `user_id`, `workspace_id` or `id`, and any move of `at` backwards ("audit entries are append-only"). The one-minute update window lets repeated edits of one field fold into a single line.
-- **Grants.** `revoke all … from anon` on `share_pages` and `share_inquiries`, and `revoke insert, update on share_inquiries from authenticated`. A direct read by the anonymous key is refused with `42501`.
+- **Grants.** `revoke all … from anon` on `share_pages`, `share_inquiries` and `workspace_items`, and `revoke insert, update on share_inquiries from authenticated`. A direct read by the anonymous key is refused with `42501`.
 
 #### RPCs (security definer)
 
@@ -145,6 +147,7 @@ Two more defences:
 
 - workspace isolation;
 - the one-workspace rule;
+- workspace items: members only, and the anonymous key is refused;
 - Principal-only approvals;
 - the last-admin rules;
 - audit immutability;
@@ -284,6 +287,17 @@ The sync code is `shared/records/runner.ts`. It is shared by the CLI (`scripts/r
   - de-duplicated, newest first, up to 10;
   - median $/SF over every qualifying sale.
 - **Same owner** (`sameOwner.ts`): owner names are normalized (case, punctuation, `&`, L.L.C./LLC, L.P./LP, INCORPORATED/INC, CORPORATION/CORP, COMPANY/CO, "LIMITED LIABILITY COMPANY", "THE"), and placeholders are dropped. A building matches on its PLUTO owner, or on the grantee of its latest recorded deed. LLC and INC are kept distinct.
+- **Appraisal** (`appraisal.ts`): three independent methods and a blend.
+  - **Comps:** a pool of deeds of $1M or more (multi-lot deeds summed over their lots, dropped if any lot is outside the snapshot) plus the city's annualized sales, de-duplicated against ACRIS. Neighborhood first, then the same income profile (assessed value per SF within ±25%); the window widens from 1 to 3 years under 3 comps. Value = median $/SF × gross SF; range p25–p75. A building's own sale is excluded when testing.
+  - **Income:** NOI ÷ cap rate. NOI precedence: the firm's setup, then SEC (annualized from the filing's period, or from DSCR × debt service on single-property loans), then an estimate = assessed value × the class's median NOI ÷ assessed value. The formula is calibrated leave-one-out (overall, by NOI source, by occupancy band) and an estimate's range is widened by the median error. The cap-rate index is NOI ÷ appraised value from SEC loans, by class, at p25/p50/p75; pairs outside 2–15% are dropped and classes under 5 points use all types.
+  - **Replacement:** cost per SF by use less straight-line wear (from the mid-point of year built and year altered, floored at 30% remaining), plus land per buildable SF at the largest allowed FAR, plus unused floor area.
+  - **Blend:** weights renormalized over graded methods. A method without inputs is `not graded` with a reason, never zero.
+- **Building finance and alerts** (`scorecards.ts`): debt (SEC first, split by valuation share, one loan per trust and maturity; else the latest same-day recorded mortgages, a consolidation replacing the rest, split by SF, ignored if older than the latest deed), basis (latest deed of $10M or more), equity invested, vacancy, and three alerts: occupancy ≤ 75%, appraisal below basis, appraisal below debt (weight 2). A sale in the last 365 days turns the appraisal alerts off. `callList` ranks by weight, whether the whole range is below, the shortfall and vacancy. `backtestAgainstSales` compares every method with sale prices from the last two years.
+- **Owner resolution** (`ownerGroups.ts`): the owner is the latest deed's company grantee, else the PLUTO owner. Union-find over (a) normalized names, (b) mailing-address fingerprints on recorded documents and (c) user links; a user "separate" link removes a company from automatic links. An address shared by more than 12 companies is treated as an agent's and ignored. The sync stores only `hash53` of the normalized address, for company parties only (`acris.ts`); people's names and addresses are never kept or shown.
+- **Scorecards** (`scorecards.ts`): `ownerScorecard` (holdings, debt, LTV, appraisal, equity, basis, NOI, floor-area-weighted vacancy, alerts, track record) and `lenderScorecards` (latest mortgage per building, rolled up by `lenderParent`, which strips agency phrases and legal suffixes).
+- **Recent sellers** (`recentSellers.ts`): company sellers on deeds of $10M or more in the last 180 days, with the 45- and 180-day 1031 dates and the seller group's remaining holdings.
+- **Ownership history** (`transactionHistory.ts`): ownership periods from every deed (a deed under $10,000 is a transfer with no price), with the years held, the price change, the annual change and the financing recorded in each period.
+- **Firm setups** (`firmSetups.ts`): a CSV/TSV parser that matches each row to a building by BBL or address (score ≥ 0.8) and reports what it could not read.
 - **Building memo** (`buildingMemo.ts`): builds a model of sections. Each section carries its source line, its facts, an optional table and notes. Sections without data are omitted.
 - **Debt and deals:**
   - `debt.ts`, `deal.ts`, `returns.ts`, `marketUnderwrite.ts`, `conversionUnderwrite.ts`, `loanQuotes.ts`;
@@ -327,8 +341,9 @@ The sync code is `shared/records/runner.ts`. It is shared by the CLI (`scripts/r
 
 ## 8. Testing and quality gates
 
-- **430 Vitest tests** (`npm test`) cover:
+- **474 Vitest tests** (`npm test`) cover:
   - the calculators, signals, conversion rules, comps, same-owner matching, the memo model and its rendering;
+  - the appraisal methods, debt and basis, alerts and the call list, owner resolution, the scorecards, recent sellers, ownership history and the setups parser (`tests/calc.appraisal.test.ts`, `tests/calc.scorecards.test.ts`);
   - list and deal exports, address matching;
   - each record adapter, against real fixture rows in `tests/fixtures/records/`;
   - the sync runner (ordering, locking, the count check, seeding, hashing);
@@ -343,7 +358,7 @@ The sync code is `shared/records/runner.ts`. It is shared by the CLI (`scripts/r
 
 | Item | Where |
 |---|---|
-| Build and deploy | Amplify on every push to `main` (`amplify.yml`). Check `https://www.subnest.ai/version.json`. |
+| Build and deploy | Amplify on every push to `main` (`amplify.yml`). Check `https://www.subnest.ai/version.json`. The `version1` branch deploys separately, with its own backend, to `https://version1.d3nqg9e784lz97.amplifyapp.com`. |
 | Records schedule | EventBridge, every hour, to the records-sync Lambda (2 GB, 15-minute timeout). |
 | Environment | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `ALLOWED_ORIGINS`, `SEC_USER_AGENT`, optional `SOCRATA_APP_TOKEN` and `GEMINI_MODEL`. Secret: `GEMINI_API_KEY`. |
 | Rollback | Redeploy an earlier build in Amplify, or revert the commit. Tags mark known-good points (`demo-morning-start`, `demo-final`). |
@@ -353,6 +368,8 @@ The sync code is `shared/records/runner.ts`. It is shared by the CLI (`scripts/r
 
 - **AI quota.** The Gemini key's project is on the free tier and often answers 429. The app falls back cleanly, but moving the project to a paid tier is what makes the AI reliably live.
 - **SEC first load.** It works through up to 500 trusts' latest filings across hourly runs; loans appear as they are found. Locally, the SEC source needs `SEC_USER_AGENT` set by the operator.
+- **Screening appraisals.** Tested against sales from the last two years, the blended value's median is close to the price, but fewer than half land within 25% of it. The NOI estimate from assessed value has a median error of about 45%. Recorded mortgages are amounts as originated, not current balances. These are screening numbers, labeled as such, not appraisals.
+- **Mailing-address links** start working after the first records sync on this version, which stores the fingerprints.
 - **Arm's-length flag.** The city's annualized sales file has no arm's-length flag. The comps rule is in place but excludes nothing today, and the comps section says so.
 - **Bundled copy.** Property charges and some daily city sources depend on the city API's response times. The bundled copy covers gaps.
 - **Next steps:**
