@@ -180,6 +180,14 @@ describe('owner resolution', () => {
       'THE EXAMPLE FAMILY TRUST',
       'JANE EXAMPLE TRUST DATED 1/2/2003',
       'MARY-CO EXAMPLE',
+      'THE JANE Q. EXAMPLE RESTATED TRUST AGREEMENT',
+      'THE JANE Q. EXAMPLE TRUST',
+      'EXAMPLE TRUST U/W/O JOHN EXAMPLE',
+      'EXAMPLE MARITAL TRUST',
+      'EXAMPLE GRANTOR RETAINED ANNUITY TRUST, DATED DECEMBER 1, 2010',
+      'THE 1998 JANE EXAMPLE ANNUITY TRUST',
+      'THE JANE EXAMPLE IRREVOCABLE 2021 TRUST',
+      'THE JANE EXAMPLE & JOHN EXAMPLE IRR GRAT TRUST',
     ]) expect(isEntityName(person), person).toBe(false);
     for (const company of [
       'EXAMPLE BANK, N.A., AS TRUSTEE',
@@ -192,6 +200,10 @@ describe('owner resolution', () => {
       'EXAMPLE & CO.',
       'EXAMPLE HOUSING CO-OP',
       'THE EXAMPLE TRUST',
+      'U.S. EXAMPLE BANK TRUST, N.A., AS TRUSTEE',
+      'EXAMPLE REALTY TRUST AGREEMENT LLC',
+      'EXAMPLE INVESTMENT TRUST',
+      '202 EXAMPLE STREET TRUST',
     ]) expect(isEntityName(company), company).toBe(true);
   });
 

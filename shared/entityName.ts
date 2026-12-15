@@ -12,15 +12,29 @@ const ENTITY_RE =
 const ROLE_RE =
   /(?:,\s*|\s+|^)(?:AS\s+)?(?:SUCCESSOR\s+|CO[-\s]?)?(?:TRUSTEE|EXECUTOR|EXECUTRIX|ADMINISTRATOR|ADMINISTRATRIX|GUARDIAN|CONSERVATOR|ATTORNEY[-\s]IN[-\s]FACT|NOMINEE|FIDUCIARY)S?(?=\s*$|\s*[,;(]|\s+(?:OF|FOR|UNDER|DTD|DATED|AND|U\/?[AT](?:\/?[AD])?)\b)/i;
 
-// A trust held for a person or a family usually carries their name: "THE JANE EXAMPLE REVOCABLE TRUST".
-const PERSONAL_TRUST_RE =
-  /\b(?:REVOCABLE|IRREVOCABLE|LIVING|FAMILY|TESTAMENTARY|GRANTOR|SUPPLEMENTAL\s+NEEDS|QUALIFIED\s+PERSONAL\s+RESIDENCE)\s+TRUST\b|\bTRUST\s+(?:DATED|DTD|U\/?A|UNDER|AGREEMENT\s+DATED)\b|\bU\/?[AT]\/?[AD]\b/i;
+// A trust held for a person or a family usually carries their name: "THE JANE EXAMPLE REVOCABLE TRUST",
+// "THE JANE Q. EXAMPLE RESTATED TRUST AGREEMENT", "EXAMPLE GRANTOR RETAINED ANNUITY TRUST, DATED ...".
+// Wording that marks such a trust, anywhere in a name that has TRUST in it:
+const PERSONAL_TRUST_WORD_RE =
+  /\b(?:REVOCABLE|IRREVOCABLE|IRR|LIVING|FAMILY|TESTAMENTARY|GRANTOR|GRAT|QPRT|ANNUITY|RESTATED|MARITAL|RESIDUARY|CREDIT\s+SHELTER|BYPASS|DYNASTY|CHARITABLE\s+(?:REMAINDER|LEAD)|SUPPLEMENTAL\s+NEEDS|SPECIAL\s+NEEDS|PERSONAL\s+RESIDENCE|GST|EXEMPT|NON-?EXEMPT|CHILDREN'?S|GRANDCHILDREN'?S|DESCENDANTS'?)\b/i;
+// Wording that marks one on its own: "TRUST, DATED", "DECLARATION OF TRUST", "U/W/O", "F/B/O".
+const PERSONAL_TRUST_PHRASE_RE =
+  /\bTRUST,?\s+(?:AGREEMENT|DATED|DTD|UNDER|INDENTURE|FOR\s+THE\s+BENEFIT)\b|\bDECLARATION\s+OF\s+TRUST\b|\bU\/[ATW](?:\/[ADO])?(?![\w/])|\bU[AT][AD]\b|\bUWO\b|\bF\/?B\/?O\b/i;
+// A middle initial ("Q.") in a trust's name points to a person; "U.S." and "N.A." do not count.
+const MIDDLE_INITIAL_RE = /(?<![.\w])[A-Z]\.(?=\s)/;
+const TRUST_RE = /\bTRUSTS?\b/i;
 
 function companyWords(name: string): boolean {
-  if (PERSONAL_TRUST_RE.test(name)) {
+  const personalTrust =
+    PERSONAL_TRUST_PHRASE_RE.test(name) || (TRUST_RE.test(name) && (PERSONAL_TRUST_WORD_RE.test(name) || MIDDLE_INITIAL_RE.test(name)));
+  if (personalTrust) {
     // A company can hold a personal trust's name ("EXAMPLE FAMILY TRUST LLC"): it counts only if
-    // a company word remains once the trust wording is taken out.
-    return ENTITY_RE.test(name.replace(new RegExp(PERSONAL_TRUST_RE.source, 'gi'), ' '));
+    // a company word remains once the trust wording, and the word TRUST itself, are taken out.
+    const rest = name
+      .replace(new RegExp(PERSONAL_TRUST_PHRASE_RE.source, 'gi'), ' ')
+      .replace(new RegExp(PERSONAL_TRUST_WORD_RE.source, 'gi'), ' ')
+      .replace(new RegExp(TRUST_RE.source, 'gi'), ' ');
+    return ENTITY_RE.test(rest);
   }
   return ENTITY_RE.test(name);
 }
