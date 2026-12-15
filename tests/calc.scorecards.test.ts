@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildAddressIndex } from '../shared/addressMatch';
 import { DEFAULT_APPRAISAL, appraisalContext, type Appraisal } from '../shared/appraisal';
-import { isEntityName, isLenderName } from '../shared/entityName';
+import { isEntityName, isLenderName, KNOWN_LENDERS } from '../shared/entityName';
 import { normalizeSetup, parseSetups, splitLine } from '../shared/firmSetups';
 import { ownerOf, resolveOwners, type OwnerLink } from '../shared/ownerGroups';
 import { recentSellers } from '../shared/recentSellers';
@@ -320,6 +320,14 @@ describe('owner and bank scorecards', () => {
     ]) expect(isLenderName(lender), lender).toBe(true);
     for (const person of ['PAT EXAMPLE', 'JANE FAIRBANKS', 'JANE EXAMPLE, AS TRUSTEE', 'THE JANE EXAMPLE REVOCABLE TRUST', 'JOHN EXAMPLE AS TRUSTEE OF THE EXAMPLE PENSION PLAN'])
       expect(isLenderName(person), person).toBe(false);
+  });
+
+  it('recognizes a lender recorded only by its short brand, however it is spelled out', () => {
+    expect(KNOWN_LENDERS.length).toBeGreaterThan(0);
+    for (const brand of KNOWN_LENDERS) {
+      for (const n of [brand, brand.toLowerCase(), `${brand}.`, `${brand.replace(' ', '  ')}, AS TRUSTEE`]) expect(isLenderName(n), n).toBe(true);
+      expect(isLenderName(`${brand} EXAMPLE`)).toBe(false);
+    }
   });
 
   it('never makes a lender row for a person who lent money', () => {

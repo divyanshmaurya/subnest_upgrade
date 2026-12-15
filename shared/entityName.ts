@@ -62,7 +62,16 @@ export function isEntityName(name: string | null | undefined): boolean {
 const LENDER_RE =
   /BANK(?!S\b)|\b(?:N\.?\s?A|AG|S\.\s?A|SA|GMBH|MBH|PLC|N\.V|B\.V|FSB|SPA|S\.P\.A|SARL|DAC|SLP|CREDIT\s+UNION|MORTGAGE|CAPITAL|FINANCE|FINANCIAL\w*|FUNDING|LENDING|LENDERS?|LOANS?|DEBT|SAVINGS|FEDERAL|LIFE|INSURANCE|ASSURANCE|RETIREMENT|PENSION|SECURITIES|INVEST\w*|ORIGINATION|GIROZENTRALE|SOCIETE|BANCO|BANQUE|BANCA|CORPO?R\w*|COM?PA?NY|REIT|BRANCH)\b/i;
 
+/**
+ * Lenders the public record names only by a short brand, with no word that marks an institution.
+ * The one real name in this file, added with the owner's approval.
+ */
+export const KNOWN_LENDERS: readonly string[] = ['FANNIE MAE'];
+const plain = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+const KNOWN_LENDER_SET = new Set(KNOWN_LENDERS.map(plain));
+
 function lenderWords(s: string): boolean {
+  if (KNOWN_LENDER_SET.has(plain(s))) return true;
   if (companyWords(s)) return true;
   const personalTrust = PERSONAL_TRUST_PHRASE_RE.test(s) || (TRUST_RE.test(s) && (PERSONAL_TRUST_WORD_RE.test(s) || MIDDLE_INITIAL_RE.test(s)));
   return !personalTrust && LENDER_RE.test(s);
