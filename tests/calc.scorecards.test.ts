@@ -168,6 +168,33 @@ describe('owner resolution', () => {
     expect(isEntityName('JOHN EXAMPLE')).toBe(false);
   });
 
+  it('treats a person acting as trustee or executor, and a personal trust, as a person', () => {
+    for (const person of [
+      'JANE EXAMPLE, AS CO-TRUSTEE',
+      'JANE EXAMPLE AS TRUSTEE',
+      'JOHN EXAMPLE CO-EXECUTOR',
+      'JANE EXAMPLE, AS SUCCESSOR TRUSTEE OF THE EXAMPLE FAMILY TRUST',
+      'JOHN EXAMPLE AS TRUSTEE OF EXAMPLE OWNER LLC',
+      'JANE EXAMPLE, INDIVIDUALLY AND AS EXECUTRIX',
+      'THE JANE EXAMPLE REVOCABLE TRUST',
+      'THE EXAMPLE FAMILY TRUST',
+      'JANE EXAMPLE TRUST DATED 1/2/2003',
+      'MARY-CO EXAMPLE',
+    ]) expect(isEntityName(person), person).toBe(false);
+    for (const company of [
+      'EXAMPLE BANK, N.A., AS TRUSTEE',
+      'EXAMPLE TRUST COMPANY, AS TRUSTEE FOR THE HOLDERS',
+      'TRUSTEES OF EXAMPLE UNIVERSITY',
+      'THE TRUSTEES OF EXAMPLE UNIVERSITY IN THE CITY OF NEW YORK',
+      'EXAMPLE NOMINEE CORP',
+      'EXAMPLE FAMILY TRUST LLC',
+      'EXAMPLE REALTY CO',
+      'EXAMPLE & CO.',
+      'EXAMPLE HOUSING CO-OP',
+      'THE EXAMPLE TRUST',
+    ]) expect(isEntityName(company), company).toBe(true);
+  });
+
   it('groups the same name, companies sharing an address, and user merges; never a person', () => {
     const addr = [doc('1000000003', 'mortgage', '2024-01-01', 1, { partyAddr: { 'BETA EXAMPLE PROPERTIES LLC': 'fp1' } }), doc('1000000004', 'mortgage', '2024-01-01', 1, { partyAddr: { 'GAMMA EXAMPLE HOLDINGS INC': 'fp1' } })];
     const r = resolveOwners(bs, docsByBbl, addr);
@@ -264,6 +291,14 @@ describe('owner and bank scorecards', () => {
     expect(cards[0]).toMatchObject({ key: 'EXAMPLE BANK', exposure: 20_000_000 });
     expect(cards[0].rows.map((r) => r.bbl)).toEqual([a.bbl]);
     expect(cards[0].originated).toEqual({ total: 20_000_000, known: 1 });
+  });
+
+  it('never makes a lender row for a person who lent money', () => {
+    const c = B('1000000009', { owner: 'GAMMA EXAMPLE OWNER LLC' });
+    const own = [doc(c.bbl, 'mortgage', '2020-01-01', 5_000_000, { party1: ['GAMMA EXAMPLE OWNER LLC'], party2: ['PAT EXAMPLE', 'JANE EXAMPLE, AS TRUSTEE'] })];
+    const r = buildingFinance(c, ctxOf([c], own));
+    const cards = lenderScorecards(own, [r]);
+    expect(cards).toEqual([]);
   });
 
   it('tests every method against real sales', () => {

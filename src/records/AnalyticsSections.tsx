@@ -213,8 +213,8 @@ export function FinanceBody({ f, onLender }: { f: BuildingFinance; onLender?: (n
               {f.debt.lenders.length > 0 && (
                 <>
                   {' · '}
-                  {onLender ? (
-                    <button type="button" className="font-semibold text-ink-700 hover:underline" onClick={() => onLender(f.debt!.lenders[0])}>
+                  {onLender && f.debt.lenders.some((n) => isEntityName(n)) ? (
+                    <button type="button" className="font-semibold text-ink-700 hover:underline" onClick={() => onLender(f.debt!.lenders.find((n) => isEntityName(n))!)}>
                       {partyText(f.debt.lenders, 1)}
                     </button>
                   ) : (
