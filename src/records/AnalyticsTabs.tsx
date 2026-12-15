@@ -13,6 +13,7 @@ import { Badge, Button, Card, Note, cx } from '../components/ui';
 import { Skeleton } from '../market/bits';
 import { useWorkspace } from '../state/Workspace';
 import { useWorkspaceItems } from '../state/WorkspaceItems';
+import { isLenderName } from '../../shared/entityName';
 import { AlertBadges, NOT_GRADED, NOT_IN_RECORD, partyText } from './AnalyticsSections';
 import { ListExportButton } from './ListExportButton';
 import type { Analytics } from './useAnalytics';
@@ -93,7 +94,7 @@ const CALL_COLUMNS: ListColumn<BuildingFinance & { owner: string }>[] = [
   { header: 'Basis date', value: (r) => r.basis?.date },
   { header: 'Vacancy %', value: (r) => r.vacancy?.pct, fmt: 'int' },
   { header: 'Owner', value: (r) => r.owner, width: 30 },
-  { header: 'Lender (recorded)', value: (r) => (r.debt?.lenders.length ? partyText(r.debt.lenders, 1) : null), width: 30 },
+  { header: 'Lender (recorded)', value: (r) => (r.debt?.lenders.length ? partyText(r.debt.lenders, 1, isLenderName) : null), width: 30 },
 ];
 
 export function CallListTab({ an, onOpen, onOwner }: { an: Analytics; onOpen: (bbl: string) => void; onOwner: (id: string) => void }) {
@@ -192,7 +193,7 @@ export function CallListTab({ an, onOpen, onOwner }: { an: Analytics; onOpen: (b
                     ) : (
                       <span className="text-slate-400">Not a company</span>
                     )}
-                    {r.debt?.lenders.length ? <div className="text-slate-500">{partyText(r.debt.lenders, 1)}</div> : null}
+                    {r.debt?.lenders.length ? <div className="text-slate-500">{partyText(r.debt.lenders, 1, isLenderName)}</div> : null}
                   </td>
                 </tr>
               ))}

@@ -17,7 +17,7 @@
  * better evidence of value than a screening appraisal.
  */
 import { appraise, docDate, lotShares, type Appraisal, type AppraisalContext } from './appraisal.js';
-import { isEntityName } from './entityName.js';
+import { isLenderName } from './entityName.js';
 import { normalizeOwnerName } from './sameOwner.js';
 import type { OwnerGroup } from './ownerGroups.js';
 import type { Building, BuildingReport, RecordedDocument, SecLoan } from './records/types.js';
@@ -409,8 +409,8 @@ export function lenderScorecards(documents: RecordedDocument[], rows: BuildingFi
   for (const d of documents) {
     if (d.docClass !== 'mortgage' || !(d.amount && d.amount > 0) || seen.has(d.id)) continue;
     seen.add(d.id);
-    // Only companies get a lender row: a person who lent money is never listed by name.
-    const lenders = d.party2.filter((n) => isEntityName(n));
+    // Only institutions get a lender row: a person who lent money is never listed by name.
+    const lenders = d.party2.filter((n) => isLenderName(n));
     for (const key of new Set(lenders.map(lenderParent).filter(Boolean))) {
       const c = card(key);
       c.originated.total += d.amount;
@@ -423,7 +423,7 @@ export function lenderScorecards(documents: RecordedDocument[], rows: BuildingFi
   }
   for (const r of rows) {
     if (r.debt?.source !== 'recorded') continue;
-    for (const key of new Set(r.debt.lenders.filter((n) => isEntityName(n)).map(lenderParent).filter(Boolean))) {
+    for (const key of new Set(r.debt.lenders.filter((n) => isLenderName(n)).map(lenderParent).filter(Boolean))) {
       const c = card(key);
       c.rows.push(r);
       c.exposure += r.debt.amount;

@@ -13,6 +13,7 @@ import { buildAddressIndex, searchBuildings } from '../../shared/addressMatch';
 import { screenConversion } from '../../shared/conversionScreen';
 import { portfolioRollup } from '../../shared/portfolio';
 import type { TargetRow } from '../../shared/targetSignals';
+import { isLenderName } from '../../shared/entityName';
 import { isEntityName } from '../pages/HeroSearch';
 import { usePortfolioOptional } from '../state/Portfolio';
 import { useRecords } from './RecordsState';
@@ -56,7 +57,7 @@ function digestOf(b: Building, data: RecordsData, target: TargetRow | undefined)
     owner: isEntityName(b.owner) ? b.owner : null,
     occupancy: rep ? { pct: Math.round(rep.occupancy!), year: rep.year } : null,
     lastSale: deed ? { date: deed.documentDate ?? deed.recordedOn, amount: deed.amount } : null,
-    lastMortgage: mort ? { date: mort.documentDate ?? mort.recordedOn, amount: mort.amount, lender: mort.party2.find(isEntityName) ?? null } : null,
+    lastMortgage: mort ? { date: mort.documentDate ?? mort.recordedOn, amount: mort.amount, lender: mort.party2.find((n) => isLenderName(n)) ?? null } : null,
     securitizedLoan: loan ? { balance: loan.balance, rate: loan.rate, maturity: loan.maturity, status: loan.paymentStatusLabel } : null,
     conversion: conv ? { eligible: conv.eligible, score: conv.score } : null,
     target: target ? { score: target.score, signals: target.signals.map((s) => `${s.label}: ${s.detail.replace(/[.\s]+$/, '')}`), names: target.signals.map((s) => s.label) } : null,

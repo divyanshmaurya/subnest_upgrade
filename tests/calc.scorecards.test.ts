@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildAddressIndex } from '../shared/addressMatch';
 import { DEFAULT_APPRAISAL, appraisalContext, type Appraisal } from '../shared/appraisal';
-import { isEntityName } from '../shared/entityName';
+import { isEntityName, isLenderName } from '../shared/entityName';
 import { normalizeSetup, parseSetups, splitLine } from '../shared/firmSetups';
 import { ownerOf, resolveOwners, type OwnerLink } from '../shared/ownerGroups';
 import { recentSellers } from '../shared/recentSellers';
@@ -305,12 +305,31 @@ describe('owner and bank scorecards', () => {
     expect(cards[0].originated).toEqual({ total: 20_000_000, known: 1 });
   });
 
+  it('recognizes lenders recorded without a company suffix, and never a person', () => {
+    for (const lender of [
+      'EXAMPLEBANK, N.A.',
+      'EXAMPLE PFANDBRIEFBANK AG',
+      'EXAMPLE GIROZENTRALE',
+      'EXAMPLE FEDERAL CREDIT UNION',
+      'EXAMPLE CAPITAL',
+      'EXAMPLE HOME LOAN MORTGAGE CORPORTION',
+      'EXAMPLE EMPLOYEES RETIREMENT SYSTEM',
+      'EXAMPLE ANNUITY AND LIFE COMANY',
+      'EXAMPLE INTERNATIONAL S.A.',
+      'EXAMPLE OWNER LLC',
+    ]) expect(isLenderName(lender), lender).toBe(true);
+    for (const person of ['PAT EXAMPLE', 'JANE FAIRBANKS', 'JANE EXAMPLE, AS TRUSTEE', 'THE JANE EXAMPLE REVOCABLE TRUST', 'JOHN EXAMPLE AS TRUSTEE OF THE EXAMPLE PENSION PLAN'])
+      expect(isLenderName(person), person).toBe(false);
+  });
+
   it('never makes a lender row for a person who lent money', () => {
     const c = B('1000000009', { owner: 'GAMMA EXAMPLE OWNER LLC' });
     const own = [doc(c.bbl, 'mortgage', '2020-01-01', 5_000_000, { party1: ['GAMMA EXAMPLE OWNER LLC'], party2: ['PAT EXAMPLE', 'JANE EXAMPLE, AS TRUSTEE'] })];
     const r = buildingFinance(c, ctxOf([c], own));
-    const cards = lenderScorecards(own, [r]);
-    expect(cards).toEqual([]);
+    expect(lenderScorecards(own, [r])).toEqual([]);
+    const bank = [doc(c.bbl, 'mortgage', '2020-01-01', 5_000_000, { party1: ['GAMMA EXAMPLE OWNER LLC'], party2: ['EXAMPLEBANK, N.A.', 'PAT EXAMPLE'] })];
+    const cards = lenderScorecards(bank, [buildingFinance(c, ctxOf([c], bank))]);
+    expect(cards.map((x) => [x.key, x.names, x.exposure])).toEqual([['EXAMPLEBANK', ['EXAMPLEBANK, N.A.'], 5_000_000]]);
   });
 
   it('tests every method against real sales', () => {

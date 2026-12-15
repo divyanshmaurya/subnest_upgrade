@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { GRADE_LABEL, METHOD_LABEL, type Appraisal, type AppraisalMethod, type MethodResult } from '../../shared/appraisal';
-import { isEntityName } from '../../shared/entityName';
+import { isEntityName, isLenderName } from '../../shared/entityName';
 import { fmtDate, fmtInt, fmtMoney, fmtMoneyShort, fmtPct } from '../../shared/format';
 import type { OwnerGroup } from '../../shared/ownerGroups';
 import type { Building, RecordedDocument } from '../../shared/records/types';
@@ -14,8 +14,8 @@ export const NOT_GRADED = 'Not graded';
 export const NOT_IN_RECORD = 'Not in the public record';
 
 /** Company names as recorded; a person's name is never shown. */
-export function partyText(names: string[], max = 2): string {
-  const co = names.filter((n) => isEntityName(n));
+export function partyText(names: string[], max = 2, isCompany: (n: string) => boolean = isEntityName): string {
+  const co = names.filter((n) => isCompany(n));
   const people = names.length - co.length;
   const parts = co.slice(0, max);
   if (co.length > max) parts.push(`${co.length - max} more`);
@@ -213,12 +213,12 @@ export function FinanceBody({ f, onLender }: { f: BuildingFinance; onLender?: (n
               {f.debt.lenders.length > 0 && (
                 <>
                   {' · '}
-                  {onLender && f.debt.lenders.some((n) => isEntityName(n)) ? (
-                    <button type="button" className="font-semibold text-ink-700 hover:underline" onClick={() => onLender(f.debt!.lenders.find((n) => isEntityName(n))!)}>
-                      {partyText(f.debt.lenders, 1)}
+                  {onLender && f.debt.lenders.some((n) => isLenderName(n)) ? (
+                    <button type="button" className="font-semibold text-ink-700 hover:underline" onClick={() => onLender(f.debt!.lenders.find((n) => isLenderName(n))!)}>
+                      {partyText(f.debt.lenders, 1, isLenderName)}
                     </button>
                   ) : (
-                    partyText(f.debt.lenders, 1)
+                    partyText(f.debt.lenders, 1, isLenderName)
                   )}
                 </>
               )}

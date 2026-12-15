@@ -39,14 +39,36 @@ function companyWords(name: string): boolean {
   return ENTITY_RE.test(name);
 }
 
-export function isEntityName(name: string | null | undefined): boolean {
+/** Splits off a trustee or executor role; the name before it, or else what it acts for, decides. */
+function classify(name: string | null | undefined, words: (s: string) => boolean): boolean {
   if (!name || !normalizeOwnerName(name)) return false;
   const role = ROLE_RE.exec(name);
   if (role) {
     const before = name.slice(0, role.index).replace(/[\s,;.]+$/, '').replace(/^THE$/i, '');
     // "TRUSTEES OF EXAMPLE UNIVERSITY": the role comes first, so what it acts for decides.
-    if (!before) return companyWords(name.slice(role.index + role[0].length));
-    return companyWords(before);
+    if (!before) return words(name.slice(role.index + role[0].length));
+    return words(before);
   }
-  return companyWords(name);
+  return words(name);
+}
+
+export function isEntityName(name: string | null | undefined): boolean {
+  return classify(name, companyWords);
+}
+
+// Lenders are often recorded without a company suffix: "EXAMPLEBANK, N.A.", "EXAMPLE PFANDBRIEFBANK AG",
+// "EXAMPLE FEDERAL CREDIT UNION", "EXAMPLE CAPITAL", or misspelt ("EXAMPLE CORPORTION"). BANK counts inside
+// a word, but not as BANKS, a surname.
+const LENDER_RE =
+  /BANK(?!S\b)|\b(?:N\.?\s?A|AG|S\.\s?A|SA|GMBH|MBH|PLC|N\.V|B\.V|FSB|SPA|S\.P\.A|SARL|DAC|SLP|CREDIT\s+UNION|MORTGAGE|CAPITAL|FINANCE|FINANCIAL\w*|FUNDING|LENDING|LENDERS?|LOANS?|DEBT|SAVINGS|FEDERAL|LIFE|INSURANCE|ASSURANCE|RETIREMENT|PENSION|SECURITIES|INVEST\w*|ORIGINATION|GIROZENTRALE|SOCIETE|BANCO|BANQUE|BANCA|CORPO?R\w*|COM?PA?NY|REIT|BRANCH)\b/i;
+
+function lenderWords(s: string): boolean {
+  if (companyWords(s)) return true;
+  const personalTrust = PERSONAL_TRUST_PHRASE_RE.test(s) || (TRUST_RE.test(s) && (PERSONAL_TRUST_WORD_RE.test(s) || MIDDLE_INITIAL_RE.test(s)));
+  return !personalTrust && LENDER_RE.test(s);
+}
+
+/** A recorded lender that is an institution, not a person: used for the lender rows and links. */
+export function isLenderName(name: string | null | undefined): boolean {
+  return classify(name, lenderWords);
 }
