@@ -7,8 +7,8 @@
 import { defineBackend } from '@aws-amplify/backend';
 import { Duration, RemovalPolicy, Stack, Tags } from 'aws-cdk-lib';
 import { FunctionUrlAuthType, HttpMethod } from 'aws-cdk-lib/aws-lambda';
-import { BlockPublicAccess, Bucket, BucketEncryption } from 'aws-cdk-lib/aws-s3';
-import { CachePolicy, Distribution, Function as CfFunction, FunctionCode, FunctionEventType, HttpVersion, PriceClass, ResponseHeadersPolicy, ViewerProtocolPolicy, AllowedMethods } from 'aws-cdk-lib/aws-cloudfront';
+import { BlockPublicAccess, Bucket, BucketEncryption, HttpMethods } from 'aws-cdk-lib/aws-s3';
+import { CacheHeaderBehavior, CachePolicy, Distribution, Function as CfFunction, FunctionCode, FunctionEventType, HttpVersion, PriceClass, ResponseHeadersPolicy, ViewerProtocolPolicy, AllowedMethods } from 'aws-cdk-lib/aws-cloudfront';
 import { S3BucketOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
 import { aiFunction } from './functions/ai/resource';
 import { recordsSync } from './functions/records-sync/resource';
@@ -45,6 +45,9 @@ const bucket = new Bucket(syncStack, 'SubNestRecords', {
   // The data can always be rebuilt from the public sources: no orphans after a failed deploy.
   removalPolicy: RemovalPolicy.DESTROY,
   autoDeleteObjects: true,
+  // Browsers read the records cross-origin. S3 sends the CORS header itself, so it does not
+  // depend on CloudFront adding it at the edge (browsers did not receive the edge-added one).
+  cors: [{ allowedMethods: [HttpMethods.GET, HttpMethods.HEAD], allowedOrigins: ['*'], maxAge: 3600 }],
 });
 // Read and write on this bucket, nothing more.
 bucket.grantReadWrite(syncLambda);
@@ -59,7 +62,9 @@ const onlyRecords = new CfFunction(syncStack, 'SubNestRecordsOnly', {
 
 const distribution = new Distribution(syncStack, 'SubNestRecordsCdn', {
   comment: 'SubNest public records (read-only)',
-  httpVersion: HttpVersion.HTTP2_AND_3,
+  // HTTP/2 only: over HTTP/3, browsers received the records without the CORS header and fell
+  // back to the bundled copy, while HTTP/2 clients got it.
+  httpVersion: HttpVersion.HTTP2,
   priceClass: PriceClass.PRICE_CLASS_100,
   defaultBehavior: {
     origin: S3BucketOrigin.withOriginAccessControl(bucket),
@@ -72,8 +77,11 @@ const distribution = new Distribution(syncStack, 'SubNestRecordsCdn', {
       maxTtl: Duration.days(365),
       enableAcceptEncodingGzip: true,
       enableAcceptEncodingBrotli: true,
+      // Origin is forwarded to S3 (so it answers with its CORS header) and kept in the cache key,
+      // so a copy cached without the header is never served to a browser.
+      headerBehavior: CacheHeaderBehavior.allowList('Origin'),
     }),
-    // Public record: CORS open for GET.
+    // Public record: CORS open for GET. Kept as a fallback; S3's own header is used when present.
     responseHeadersPolicy: ResponseHeadersPolicy.CORS_ALLOW_ALL_ORIGINS,
     functionAssociations: [{ function: onlyRecords, eventType: FunctionEventType.VIEWER_REQUEST }],
   },
